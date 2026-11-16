@@ -1,5 +1,6 @@
 # CSE-216-MEEP
-
+## Setup
+Run the install.ps1 file to create a virtual environment with the required libraries
 ## Requirements
 - cartopy
 
