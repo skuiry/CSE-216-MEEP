@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MEEP · Most Equal Earth Projection</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="bar top">
+      <h1>MEEP <span>Most Equal Earth Projection</span></h1>
+      <div class="status" aria-live="polite">
+        <strong id="status-projection">…</strong>
+        <span id="status-centre"></span>
+        <span id="status-context"></span>
+        <span id="status-near"></span>
+      </div>
+    </header>
+
+    <main id="map">
+      <canvas aria-label="Adaptive world map. Drag to pan, scroll to zoom."></canvas>
+      <div class="zoom">
+        <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+      </div>
+    </main>
+
+    <footer class="bar bottom">
+      <select id="city" aria-label="Choose a city">
+        <option value="" selected disabled>Choose a city…</option>
+      </select>
+
+      <form id="search" role="search">
+        <input id="search-input" type="search" placeholder="City or lat, lon" aria-label="Search" />
+        <button type="submit">Go</button>
+      </form>
+
+      <fieldset class="priority">
+        <legend>Preserve</legend>
+        <label><input type="radio" name="priority" value="shape" checked /> Shape</label>
+        <label><input type="radio" name="priority" value="area" /> Area</label>
+      </fieldset>
+
+      <span id="message" role="alert"></span>
+      <span id="status-perf" class="perf"></span>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
