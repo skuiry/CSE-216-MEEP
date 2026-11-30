@@ -107,6 +107,39 @@
         <label><input type="radio" name="selector" value="measured" /> Measured</label>
       </fieldset>
 
+      <div class="info">
+        <button id="info-button" type="button" class="info-button" aria-label="About these controls" aria-expanded="false" aria-controls="info-panel">i</button>
+        <div id="info-panel" class="info-panel" role="dialog" aria-label="About these controls" hidden>
+          <h2>The bottom bar</h2>
+          <dl>
+            <dt>Choose a city</dt>
+            <dd>Jump to one of 32 places, from Svalbard to McMurdo Station.</dd>
+            <dt>Search</dt>
+            <dd>Type a city name (or the start of one), or coordinates as <code>lat, lon</code>, e.g. <code>32.7, -117.2</code>. Press Enter or Go.</dd>
+            <dt>Preserve: Shape / Area</dt>
+            <dd>
+              What the map should keep true. <strong>Shape</strong> favours conformal projections: angles and the outlines of
+              small areas stay true, sizes can stretch. <strong>Area</strong> favours equal-area projections: every region keeps
+              its true relative size, shapes can shear.
+            </dd>
+            <dt>Choose by: Rules / Measured</dt>
+            <dd>
+              How MEEP picks the projection. <strong>Rules</strong> uses fixed thresholds of latitude band and zoom level.
+              <strong>Measured</strong> scores all 13 projections over what is on screen and uses the one that distorts it least.
+              Learn mode shows the scores.
+            </dd>
+            <dt>draw … ms</dt>
+            <dd>How long the last frame took to draw. Under about 16 ms keeps panning smooth (60 frames per second).</dd>
+          </dl>
+          <h2>On the map</h2>
+          <p>
+            Drag to pan · scroll or double-click to zoom (shift + double-click zooms out) · <kbd>+</kbd> <kbd>−</kbd> and the
+            arrow keys · <kbd>t</kbd> toggles the distortion circles in Learn mode. The page address keeps the current view, so
+            you can share it.
+          </p>
+        </div>
+      </div>
+
       <span id="message" role="alert"></span>
       <span id="status-perf" class="perf"></span>
     </footer>

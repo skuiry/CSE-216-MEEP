@@ -46,6 +46,32 @@ export function createControls(root, { store, zoomBy }) {
   $('#zoom-in').addEventListener('click', () => zoomBy(1.4));
   $('#zoom-out').addEventListener('click', () => zoomBy(1 / 1.4));
 
+  // Info popover for the bottom bar: toggled by its button, closed by Esc or
+  // by clicking anywhere else.
+  const infoButton = $('#info-button');
+  const infoPanel = $('#info-panel');
+  const setInfo = (open) => {
+    infoPanel.hidden = !open;
+    infoButton.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    // Keep the panel inside the window wherever the icon ends up in the bar.
+    infoPanel.style.transform = '';
+    const r = infoPanel.getBoundingClientRect();
+    const margin = 8;
+    const shift = Math.min(0, window.innerWidth - margin - r.right) || Math.max(0, margin - r.left);
+    if (shift) infoPanel.style.transform = `translateX(${shift}px)`;
+  };
+  infoButton.addEventListener('click', () => setInfo(infoPanel.hidden));
+  document.addEventListener('pointerdown', (e) => {
+    if (!infoPanel.hidden && !e.target.closest('.info')) setInfo(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !infoPanel.hidden) {
+      setInfo(false);
+      infoButton.focus();
+    }
+  });
+
   const modeButtons = root.querySelectorAll('[data-mode]');
   for (const button of modeButtons) {
     button.addEventListener('click', () => store.set({ mode: button.dataset.mode }));
