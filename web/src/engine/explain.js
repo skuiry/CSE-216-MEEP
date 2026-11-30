@@ -63,7 +63,62 @@ export function lockedText(family, name) {
   return `Automatic selection is off. MEEP normally uses ${name} for ${designedFor(family)}. Pan or zoom somewhere else and watch the circles and the numbers below.`;
 }
 
-const REGION_LABEL ={ tropic: 'tropical band', mid: 'mid-latitude band', polar: 'polar band' };
+// --- measured selection -----------------------------------------------------
+
+/** What each projection's surface is, in a few words (by catalog key). */
+const FORM = {
+  'shape/world': 'a compromise world map',
+  'area/world': 'an equal-area world map',
+  'shape/overview': 'a softened Mercator',
+  'area/overview': 'an equal-area oval world map',
+  'shape/tropic': 'a cylinder touching the globe along the equator',
+  'area/tropic': 'an equal-area cylinder touching the equator',
+  'shape/mid': 'a cone cutting the globe at two parallels near the centre',
+  'area/mid': 'an equal-area cone cutting the globe at two parallels near the centre',
+  'shape/polar': 'a plane touching the globe at the pole',
+  'area/polar': 'an equal-area plane touching the globe at the pole',
+  'shape/local/tm': 'a cylinder wrapped along the meridian through the centre',
+  'shape/local/azimuthal': 'a plane touching the globe at the map centre',
+  'area/local/azimuthal': 'an equal-area plane touching the globe at the map centre',
+};
+
+const pctText = (x) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
+const shortName = (name) => name.replace(/\s*\(.*\)/, '');
+
+/** Why the measured selector chose `entry` (an item from scoreCandidates). */
+export function measuredText(entry, count) {
+  const remaining = entry.name.includes('(conformal)')
+    ? `Angles are true, and sizes vary by ${pctText(entry.area)} on average across the view.`
+    : entry.name.includes('(equal-area)')
+      ? `Areas are true, and angles are off by ${entry.angle.toFixed(1)}° on average across the view.`
+      : `Angles are off by ${entry.angle.toFixed(1)}° and sizes by ${pctText(entry.area)} on average across the view.`;
+  return `Measured: of all ${count} projections, ${shortName(entry.name)} (${FORM[entry.key]}) distorts this view least for your priority. ${remaining}`;
+}
+
+/** One-line reason for a measured switch. */
+export function measuredSwitchReason(prevEntry, nextEntry) {
+  if (!prevEntry || !Number.isFinite(prevEntry.score) || prevEntry.score <= 0) return 'Measured: lower distortion';
+  const less = 1 - nextEntry.score / prevEntry.score;
+  return `Measured: ${Math.round(less * 100)}% less distortion than ${shortName(prevEntry.name)}`;
+}
+
+/**
+ * How the rules' pick compares to the measured best in this view, e.g.
+ * "The rules pick Robinson, with 7.3× the distortion of Lambert conformal conic."
+ */
+export function rulesComparison(scores, rulesKey, minVisibleGain) {
+  const best = scores[0];
+  const rules = scores.find((s) => s.key === rulesKey);
+  if (!rules) return '';
+  if (rules === best) return `The rules pick the same projection, ${shortName(best.name)}.`;
+  if (rules.score - best.score < minVisibleGain) {
+    return `The rules pick ${shortName(rules.name)}; the difference from ${shortName(best.name)} is too small to see.`;
+  }
+  const ratio = rules.score / best.score;
+  return `The rules pick ${shortName(rules.name)}, with ${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}× the distortion of ${shortName(best.name)}.`;
+}
+
+const REGION_LABEL = { tropic: 'tropical band', mid: 'mid-latitude band', polar: 'polar band' };
 const LEVEL_LABEL = { world: 'world scale', overview: 'continental scale', regional: 'regional scale', local: 'local scale' };
 
 /** One-line reason for an automatic switch from `prev` to `next`. */

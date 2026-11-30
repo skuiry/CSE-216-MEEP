@@ -4,9 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { geoPath } from 'd3-geo';
+import { geoGraticule10, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
-import { blendProjections, buildProjection } from '../src/engine/projections.js';
+import { CATALOG, blendProjections, buildProjection, clipToView } from '../src/engine/projections.js';
 
 const require = createRequire(import.meta.url);
 const topo = JSON.parse(readFileSync(require.resolve('world-atlas/land-110m.json'), 'utf8'));
@@ -41,5 +41,50 @@ describe('projection morph', () => {
       expect(mid).toBeGreaterThanOrEqual(Math.min(...ends) - 0.1);
       expect(mid).toBeLessThanOrEqual(Math.max(...ends) + 0.1);
     }
+  });
+});
+
+describe('clipToView', () => {
+  const graticule = geoGraticule10();
+  const VIEWS = [
+    [{ lat: 60, lon: 20 }, 1.5],
+    [{ lat: 40, lon: -100 }, 1],
+    [{ lat: -35, lon: 150 }, 0.8],
+    [{ lat: 5, lon: 100 }, 3],
+    [{ lat: 80, lon: -40 }, 0.6],
+  ];
+  const countPoints = (projection, geometry) => {
+    let n = 0;
+    geoPath(projection, { moveTo: () => n++, lineTo: () => n++, closePath() {}, arc() {} })(geometry);
+    return n;
+  };
+
+  it.each(VIEWS)('never changes what is visible (centre %o, zoom %s)', (center, zoom) => {
+    for (const { family, name } of CATALOG) {
+      const p = buildProjection({ ...family, south: center.lat < 0 }, center, zoom, W, H);
+      const clipped = clipToView(p, center, W, H);
+      const full = geoPath(p).area(land) / (W * H);
+      const cut = geoPath(clipped).area(land) / (W * H);
+      expect(Math.abs(cut - full), name).toBeLessThan(0.005);
+    }
+  });
+
+  it('cuts the conformal conic’s far-pole work by a large factor', () => {
+    // Unclipped, d3 resamples the far pole's huge (invisible) edges before the
+    // viewport clip discards them: ~80 ms per frame at 60°N vs ~3 ms clipped.
+    const center = { lat: 60, lon: 20 };
+    const p = buildProjection({ priority: 'shape', region: 'mid', level: 'regional', south: false }, center, 1.5, W, H);
+    const time = (proj) => {
+      const t0 = performance.now();
+      for (let i = 0; i < 5; i++) {
+        countPoints(proj, land);
+        countPoints(proj, { type: 'Sphere' });
+        countPoints(proj, graticule);
+      }
+      return performance.now() - t0;
+    };
+    const clipped = clipToView(p, center, W, H);
+    time(clipped); // warm up
+    expect(time(clipped) * 5).toBeLessThan(time(p));
   });
 });

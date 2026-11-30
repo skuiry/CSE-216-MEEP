@@ -20,6 +20,7 @@ Other commands:
 | `npm run build` | Builds the static site into `dist/` (any static host can serve it, e.g. GitHub Pages) |
 | `npm run preview` | Serves the built `dist/` locally |
 | `npm run fixtures` | Regenerates `tests/fixtures/python_rules.json` from the Python v3 file (needs only `python3`, not cartopy) |
+| `npm run evaluate` | Scores every selection strategy over 320 views and prints a report (`-- --out EVALUATION.md` saves it) |
 
 **Controls:** drag to pan, scroll or double-click to zoom (shift + double-click zooms out), `+`/`-` and the arrow keys, the city list, the search box (city name or `lat, lon`), and Shape/Area. The URL keeps the current view, so you can bookmark or share a link to it.
 
@@ -40,7 +41,38 @@ Switch with **Use / Learn** at the top. Both run the same engine with different 
 - **Why it switches:** where the centre sits on the latitude and zoom bars, the switch points that apply from here, and what the next switch in each direction would be. Some thresholds don't change the projection at the current scale, and those are marked "no change at this scale".
 - **Distortion:** the area factor (×1 = true area) and the largest angle error (0° = true shapes), at the map centre and under the cursor. Both are measured numerically from the projection (`src/engine/distortion.js`). Values with clearly visible distortion are highlighted.
 - **Distortion circles:** identical circles on the ground (Tissot's indicatrices). A stretched circle means shapes are distorted there; a bigger or smaller one means areas are. The grid spacing adapts to the zoom.
+- **How all 13 score in this view:** a leaderboard of measured distortion for every projection, with the current one and the rules' pick marked, plus how the rules' pick compares to the best.
 - **Lock a projection:** fix any of the 13 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
+
+## Choosing by rules or by measurement
+
+**Choose by** (bottom bar, both modes) switches between two selectors:
+
+- **Rules** (default): the band and zoom thresholds from the Python prototype.
+- **Measured:** score all 13 projections over what's on screen and use the one with the least distortion (`src/engine/scoring.js`).
+
+How a view is scored:
+1. Take an 8×5 grid of ground points covering the viewport. The same points are used for every candidate.
+2. At each point, measure the distortion ellipse.
+3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
+4. The score weights the preserved property fully and the other at 0.35.
+
+The measured selector only switches when another projection is clearly better: 15% in Use mode, 5% in Learn, and always by a visible amount.
+
+### Evaluation (`npm run evaluate`, full report in [EVALUATION.md](EVALUATION.md))
+
+This is the proposal's research question (iv): does adaptive selection measurably reduce distortion compared with a single fixed projection? Mean score over 320 views (lower is better):
+
+| Strategy | Preserve shape | Preserve area |
+|---|---:|---:|
+| MEEP measured | **0.011** | **0.011** |
+| MEEP rules | 0.115 | 0.058 |
+| Best truly fixed projection (one map, central meridian 0°) | 0.088 (Mercator) | 0.212 (Mollweide) |
+
+- **Measured beats every fixed projection** by about 8× (shape) and 19× (area).
+- **Rules beat fixed projections for area,** but not for shape.
+- **The rules lose at world and continental zoom.** The minimum zoom (0.5×) still only shows about 14,000 × 8,300 km. The world projections the rules pick there (Robinson, Equal Earth, Miller, Mollweide) are built for the whole globe, and over a view that size a conic or view-centred azimuthal distorts far less. At regional and local zoom, the rules are close to the measured best.
+- **Caveat:** the score only measures distortion. It doesn't capture familiarity (people know what a Robinson world map looks like) or how the map's outline looks.
 
 ## How it works
 
@@ -58,6 +90,8 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 | `src/engine/transition.js` | Morphs between projections (blends screen positions; the centre stays fixed; reverses cleanly) |
 | `src/engine/distortion.js` | Area factor and angle error at a point, from the projection's Jacobian |
 | `src/engine/explain.js` | Learn-mode text: why this projection, why it switched, what switches next |
+| `src/engine/scoring.js` | Distortion score of each candidate over the view; the measured selector |
+| `scripts/evaluate.js` | The evaluation behind EVALUATION.md |
 | `src/render/` | Canvas renderer, base map layer, distortion-circle layer |
 | `src/input/interaction.js` | Pan through the projection's inverse, zoom about the cursor, hover |
 | `src/data/` | Natural Earth 110m loader (world-atlas) and city search |
@@ -75,5 +109,5 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 
 1. ~~Shared core + bare-bones Use mode~~
 2. ~~Learn mode: distortion circles, animated projection transitions, why-panel, lock projection~~
-3. Distortion scoring: measure each candidate projection over the viewport and pick the lowest
+3. ~~Distortion scoring: measure each candidate projection over the viewport and pick the lowest~~
 4. More detail when zoomed in (50m/10m data) and search for any place

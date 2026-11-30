@@ -5,7 +5,9 @@ import { createStore, stateFromHash, hashFromState } from './state.js';
 import { computeView } from './engine/view.js';
 import { createTransition } from './engine/transition.js';
 import { distortionAt } from './engine/distortion.js';
-import { switchReason } from './engine/explain.js';
+import { measuredSwitchReason, switchReason } from './engine/explain.js';
+import { familyKey } from './engine/scoring.js';
+import { clipToView } from './engine/projections.js';
 import { createRenderer } from './render/renderer.js';
 import { attachInteraction } from './input/interaction.js';
 import { createControls } from './ui/controls.js';
@@ -26,24 +28,47 @@ let hoverPx = null; // cursor position over the map, for the distortion readout
 
 const size = () => [mapEl.clientWidth, mapEl.clientHeight];
 const config = (s = store.get()) => modeConfig(s.mode);
-// Locking is a Learn-mode tool; Use mode is always automatic.
-const viewOptions = (s) => ({ hysteresis: config(s).hysteresis, lock: config(s).panel ? s.lock : null });
+// Locking is a Learn-mode tool; Use mode is always automatic. Learn mode also
+// scores every candidate for its leaderboard, whichever selector is active.
+const viewOptions = (s) => ({
+  hysteresis: config(s).hysteresis,
+  scoreMargin: config(s).scoreMargin,
+  lock: config(s).panel ? s.lock : null,
+  withScores: config(s).panel,
+});
+
+let prevState = store.get();
+
+/** Why the projection changed between two views (for the Learn-mode note). */
+function reasonFor(prev, next, before, now) {
+  if (prev.locked !== next.locked) return next.locked ? 'Projection locked' : 'Automatic selection back on';
+  if (before.selector !== now.selector) {
+    return now.selector === 'measured' ? 'Now choosing by measured distortion' : 'Now choosing by rules';
+  }
+  if (before.priority !== now.priority) return `Priority changed to preserve ${now.priority}`;
+  if (next.source === 'measured') {
+    const entry = (v) => next.scores.find((e) => e.key === familyKey(v.family));
+    return measuredSwitchReason(entry(prev), entry(next));
+  }
+  return switchReason(prev.family, next.family, now.lat, now.zoom, config(now).hysteresis);
+}
 
 function recompute() {
   const s = store.get();
   const prev = view;
+  // A family chosen by the other selector says nothing useful to this one's
+  // hysteresis, so start fresh when the selector changes.
+  if (s.selector !== prevState.selector) family = null;
   view = computeView(s, family, ...size(), viewOptions(s));
   // While locked, forget the automatic family so unlocking starts fresh.
   family = view.locked ? null : view.family;
   transition.observe(view.family, performance.now(), config(s).transitionMs);
   if (prev && prev.id !== view.id) {
-    const reason =
-      prev.locked !== view.locked
-        ? view.locked ? 'Projection locked' : 'Automatic selection back on'
-        : switchReason(prev.family, view.family, s.lat, s.zoom, config(s).hysteresis);
+    const reason = reasonFor(prev, view, prevState, s);
     lastSwitch = { reason, to: view.name };
     if (config(s).panel) learnPanel.announce(reason, view.name);
   }
+  prevState = s;
 }
 
 /** Same as recompute() but without committing the family (no hysteresis side effects). */
@@ -57,7 +82,13 @@ const renderer = createRenderer(canvas, {
     return {
       width: view.width,
       height: view.height,
-      projection: transition.drawProjection(now, view.projection, s, view.width, view.height),
+      // Clip to what can be on screen before projecting (see clipToView).
+      projection: clipToView(
+        transition.drawProjection(now, view.projection, s, view.width, view.height),
+        { lat: s.lat, lon: s.lon },
+        view.width,
+        view.height,
+      ),
       state: s,
       data,
       layers: { ...layers, tissot: layers.tissot && s.tissot },
@@ -103,7 +134,7 @@ function onChange(state) {
   const learn = config(state).panel;
   learnPanel.show(learn);
   if (learn) {
-    learnPanel.update(state, view, config(state).hysteresis, lastSwitch);
+    learnPanel.update(state, view, config(state), lastSwitch);
     updateDistortion();
   }
   clearTimeout(hashTimer);

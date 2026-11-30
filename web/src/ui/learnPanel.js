@@ -1,9 +1,10 @@
 // Learn-mode side panel: why this projection, where the switch points are,
 // measured distortion, and a projection lock. Also shows the switch toast.
 
-import { BASE, band, switchPoints, zoomLevel } from '../engine/rules.js';
+import { BASE, band, selectFamily, switchPoints, zoomLevel } from '../engine/rules.js';
 import { CATALOG } from '../engine/projections.js';
-import { lockedText, nextSwitches, whyText } from '../engine/explain.js';
+import { lockedText, measuredText, nextSwitches, rulesComparison, whyText } from '../engine/explain.js';
+import { MIN_VISIBLE_GAIN, familyKey } from '../engine/scoring.js';
 import { tissotGrid } from '../render/layers/tissot.js';
 import { ZOOM_MAX, ZOOM_MIN } from '../state.js';
 
@@ -33,6 +34,8 @@ export function createLearnPanel(root, { store }) {
     tissotNote: $('#lp-tissot-note'),
     lock: $('#lp-lock'),
     collapse: $('#lp-collapse'),
+    scores: $('#lp-scores'),
+    compare: $('#lp-compare'),
   };
 
   // Lock menu, grouped by what each projection preserves.
@@ -64,30 +67,50 @@ export function createLearnPanel(root, { store }) {
       if (!visible) toast.classList.remove('visible');
     },
 
-    update(state, view, hysteresis, lastSwitch) {
-      const { family } = view;
+    update(state, view, mode, lastSwitch) {
+      const { family, source, scores } = view;
+      const { hysteresis } = mode;
       const shortName = view.name.replace(/\s*\(.*\)/, '');
+      const currentKey = familyKey(family);
       el.name.textContent = shortName;
       el.property.textContent = view.property;
       el.property.dataset.kind = view.property;
-      el.why.textContent = view.locked ? lockedText(family, shortName) : whyText(family, state.lat);
+      if (source === 'locked') el.why.textContent = lockedText(family, shortName);
+      else if (source === 'measured') el.why.textContent = measuredText(scores.find((s) => s.key === currentKey), scores.length);
+      else el.why.textContent = whyText(family, state.lat);
 
-      // When locked, the bars show where the view actually is, not the locked family.
-      const region = view.locked ? band(state.lat) : family.region;
-      const level = view.locked ? zoomLevel(state.zoom) : family.level;
+      // Unless the rules chose, the bars show where the view actually is
+      // (a locked or measured family's band/scale says nothing about the view).
+      const byRules = source === 'rules';
+      const region = byRules ? family.region : band(state.lat);
+      const level = byRules ? family.level : zoomLevel(state.zoom);
       const ns = state.lat < 0 ? 'S' : 'N';
       el.latLabel.textContent = `${region} band · ${Math.abs(state.lat).toFixed(1)}°${ns}`;
       el.zoomLabel.textContent = `${level} scale · zoom ${state.zoom.toFixed(2)}×`;
-      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, view.locked);
-      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, view.locked);
+      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, !byRules);
+      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, !byRules);
 
-      el.next.replaceChildren(
-        ...(view.locked
-          ? [li('Automatic switching is off while a projection is locked.', 'muted')]
-          : nextSwitches(family, hysteresis).map((s) =>
-              li(`${s.action} → ${s.changes ? s.result.replace(/\s*\(.*\)/, '') : 'no change at this scale'}`, s.changes ? '' : 'muted'),
-            )),
-      );
+      const nextItems = {
+        locked: () => [li('Automatic switching is off while a projection is locked.', 'muted')],
+        measured: () => [
+          li(
+            `Choosing by measured distortion: MEEP re-scores all ${scores.length} projections as you move and switches when another is at least ${Math.round(mode.scoreMargin * 100)}% better and the difference is big enough to see.`,
+            'muted',
+          ),
+        ],
+        rules: () =>
+          nextSwitches(family, hysteresis).map((s) =>
+            li(`${s.action} → ${s.changes ? s.result.replace(/\s*\(.*\)/, '') : 'no change at this scale'}`, s.changes ? '' : 'muted'),
+          ),
+      };
+      el.next.replaceChildren(...nextItems[source]());
+
+      // Leaderboard: how every projection scores in this view.
+      if (scores) {
+        const rulesKey = byRules ? currentKey : familyKey(selectFamily(state.priority, state.lat, state.zoom));
+        renderScores(el.scores, scores, currentKey, rulesKey);
+        el.compare.textContent = source === 'rules' || source === 'measured' ? rulesComparison(scores, rulesKey, MIN_VISIBLE_GAIN) : '';
+      }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
       el.tissot.checked = state.tissot;
@@ -109,6 +132,37 @@ export function createLearnPanel(root, { store }) {
       toastTimer = setTimeout(() => toast.classList.remove('visible'), 3500);
     },
   };
+}
+
+const SHOWN = 6; // leaderboard rows (the current and rules picks are always included)
+
+function renderScores(tbody, scores, currentKey, rulesKey) {
+  const shown = scores.filter((s, i) => i < SHOWN || s.key === currentKey || s.key === rulesKey);
+  const finite = shown.filter((s) => Number.isFinite(s.score)).map((s) => s.score);
+  const max = Math.max(...finite, 1e-9);
+  tbody.replaceChildren(
+    ...shown.map((s) => {
+      const row = document.createElement('tr');
+      if (s.key === currentKey) row.className = 'current';
+      const rank = scores.indexOf(s) + 1;
+      const name = document.createElement('th');
+      name.scope = 'row';
+      name.textContent = `${rank}. ${s.name.replace(/\s*\(.*\)/, '')}`;
+      if (s.key === rulesKey) name.append(Object.assign(document.createElement('span'), { className: 'pick', textContent: 'rules' }));
+      const angle = document.createElement('td');
+      angle.textContent = `${s.angle.toFixed(1)}°`;
+      const area = document.createElement('td');
+      area.textContent = Number.isFinite(s.area) ? `${(s.area * 100).toFixed(s.area < 0.1 ? 1 : 0)}%` : '—';
+      const bar = document.createElement('td');
+      bar.className = 'score';
+      const fill = document.createElement('span');
+      fill.style.width = `${Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
+      bar.append(fill);
+      bar.title = `score ${Number.isFinite(s.score) ? s.score.toFixed(4) : '∞'} (lower is better)`;
+      row.append(name, angle, area, bar);
+      return row;
+    }),
+  );
 }
 
 function li(text, cls) {

@@ -7,6 +7,7 @@ export const MODES = {
     label: 'Use',
     hysteresis: 1.5, // wider than the Python prototype (1) so the map rarely switches under you
     transitionMs: 220, // quick morph, just enough to avoid a jarring jump
+    scoreMargin: 0.15, // measured selector: switch only for a 15% lower distortion score
     layers: { graticule: true, borders: true, tissot: false },
     panel: false, // no why-panel, no lock, no switch announcements
   },
@@ -15,6 +16,7 @@ export const MODES = {
     label: 'Learn',
     hysteresis: 0.5, // switches happen close to the nominal thresholds shown in the panel
     transitionMs: 900, // slow enough to watch the shapes morph
+    scoreMargin: 0.05, // measured selector: switch for a 5% lower score, so changes are easy to trigger
     layers: { graticule: true, borders: true, tissot: true },
     panel: true,
   },

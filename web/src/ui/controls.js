@@ -39,6 +39,9 @@ export function createControls(root, { store, zoomBy }) {
   for (const radio of root.querySelectorAll('input[name="priority"]')) {
     radio.addEventListener('change', () => store.set({ priority: radio.value }));
   }
+  for (const radio of root.querySelectorAll('input[name="selector"]')) {
+    radio.addEventListener('change', () => store.set({ selector: radio.value }));
+  }
 
   $('#zoom-in').addEventListener('click', () => zoomBy(1.4));
   $('#zoom-out').addEventListener('click', () => zoomBy(1 / 1.4));
@@ -55,16 +58,21 @@ export function createControls(root, { store, zoomBy }) {
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
-    // When locked, describe where the view is, not the locked projection's family.
-    const region = view.locked ? band(state.lat) : view.family.region;
-    const level = view.locked ? zoomLevel(state.zoom) : view.family.level;
-    status.context.textContent = `${region} band · ${level} scale · zoom ${state.zoom.toFixed(2)}×`;
+    // Unless the rules chose, describe where the view is, not the chosen family.
+    const byRules = view.source === 'rules';
+    const region = byRules ? view.family.region : band(state.lat);
+    const level = byRules ? view.family.level : zoomLevel(state.zoom);
+    status.context.textContent = `${region} band · ${level} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
     const { name, km } = closestCity(state.lat, state.lon);
     status.near.textContent = `${km <= 150 ? 'Near' : 'Closest'}: ${name}`;
 
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
       radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);
       radio.disabled = view.locked; // a locked projection fixes what is preserved
+    }
+    for (const radio of root.querySelectorAll('input[name="selector"]')) {
+      radio.checked = radio.value === state.selector;
+      radio.disabled = view.locked;
     }
   }
 

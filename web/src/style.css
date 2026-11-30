@@ -300,3 +300,48 @@ kbd {
   width: 100%;
 }
 .priority label:has(input:disabled) { color: var(--muted); }
+
+/* --- score leaderboard ---------------------------------------------------- */
+table.scores {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 6px;
+}
+table.scores th,
+table.scores td {
+  padding: 2px 0;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+table.scores thead th { font-size: 11px; color: var(--muted); }
+table.scores tbody th {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+table.scores td { padding-left: 6px; }
+table.scores tr.current th,
+table.scores tr.current td { font-weight: 600; color: var(--ink); }
+table.scores tr.current th::after { content: ' ●'; color: var(--seg-current); }
+table.scores td.score { width: 40px; }
+table.scores td.score span {
+  display: block;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 3px;
+  background: var(--seg-current);
+  opacity: 0.55;
+}
+table.scores tr.current td.score span { opacity: 1; }
+table.scores .pick {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  background: var(--seg);
+  color: var(--muted);
+}

@@ -5,6 +5,7 @@
 import {
   geoAzimuthalEqualArea,
   geoConicConformal,
+  geoClipCircle,
   geoConicEqualArea,
   geoDistance,
   geoEqualEarth,
@@ -181,6 +182,59 @@ export function blendProjections(from, to, t, center, width, height) {
     .scale(1)
     .translate([origin[0], -origin[1]])
     .clipExtent(viewportExtent(width, height));
+}
+
+/**
+ * Wrap a framed projection so geometry is first clipped, on the globe, to a
+ * circle around the view centre that just contains the viewport. Off-screen
+ * geometry is then never projected. That matters for projections that send
+ * far-away points to infinity: without it, a Lambert conformal conic spends
+ * most of each frame resampling the opposite pole's huge, invisible edges
+ * (90 ms/frame at 60°N, vs ~9 ms clipped).
+ *
+ * Returns an object geoPath can draw with ({ stream }). Falls back to the
+ * projection itself when the view covers most of the globe or the projection
+ * has no inverse (e.g. a morph blend, which clips itself).
+ */
+export function clipToView(projection, center, width, height) {
+  if (!projection.invert) return projection;
+  const radius = visibleRadius([projection], center, width, height);
+  if (radius >= 120) return projection;
+
+  const rotate = geoRotation([-center.lon, -center.lat]);
+  const clip = geoClipCircle((radius * Math.PI) / 180);
+  const toDeg = 180 / Math.PI;
+  const toRad = Math.PI / 180;
+  return {
+    stream(output) {
+      const project = projection.stream(output);
+      // clip -> rotate back to geographic degrees -> the projection's own pipeline
+      const unrotate = {
+        point(x, y) {
+          const p = rotate.invert([x * toDeg, y * toDeg]);
+          project.point(p[0], p[1]);
+        },
+        lineStart: () => project.lineStart(),
+        lineEnd: () => project.lineEnd(),
+        polygonStart: () => project.polygonStart(),
+        polygonEnd: () => project.polygonEnd(),
+        sphere: () => project.sphere(),
+      };
+      const clipped = clip(unrotate);
+      // geographic degrees -> rotated to the view centre, in radians -> clip
+      return {
+        point(x, y) {
+          const p = rotate([x, y]);
+          clipped.point(p[0] * toRad, p[1] * toRad);
+        },
+        lineStart: () => clipped.lineStart(),
+        lineEnd: () => clipped.lineEnd(),
+        polygonStart: () => clipped.polygonStart(),
+        polygonEnd: () => clipped.polygonEnd(),
+        sphere: () => clipped.sphere(),
+      };
+    },
+  };
 }
 
 /**

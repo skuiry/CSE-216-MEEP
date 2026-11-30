@@ -14,6 +14,7 @@ export const DEFAULT_STATE = {
   mode: 'use',
   tissot: true, // distortion circles (Learn mode)
   lock: null, // CATALOG key of a locked projection (Learn mode), or null = automatic
+  selector: 'rules', // 'rules' (band/zoom thresholds) or 'measured' (lowest distortion score)
 };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -29,6 +30,7 @@ export function normalize(s) {
     mode: s.mode in MODES ? s.mode : 'use',
     tissot: s.tissot !== false,
     lock: typeof s.lock === 'string' && s.lock ? s.lock : null,
+    selector: s.selector === 'measured' ? 'measured' : 'rules',
   };
 }
 
@@ -65,6 +67,8 @@ export function stateFromHash(hash, fallback = DEFAULT_STATE) {
     mode: params.get('mode') ?? fallback.mode,
     tissot: params.has('t') ? params.get('t') !== '0' : fallback.tissot,
     lock: params.has('lock') ? params.get('lock') : fallback.lock,
+    // Links leave `sel` out for the default (rules), so a full link without it means rules.
+    selector: params.get('sel') ?? (params.has('lat') ? 'rules' : fallback.selector),
   });
 }
 
@@ -76,6 +80,7 @@ export function hashFromState(s) {
     p: s.priority,
     mode: s.mode,
   });
+  if (s.selector === 'measured') params.set('sel', 'measured');
   if (s.mode === 'learn') {
     params.set('t', s.tissot ? '1' : '0');
     if (s.lock) params.set('lock', s.lock);
