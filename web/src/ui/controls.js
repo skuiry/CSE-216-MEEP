@@ -1,6 +1,7 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
 import { CITY_NAMES, PLACES, closestCity, resolvePlace } from '../data/search.js';
+import { band, zoomLevel } from '../engine/rules.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);
@@ -42,18 +43,28 @@ export function createControls(root, { store, zoomBy }) {
   $('#zoom-in').addEventListener('click', () => zoomBy(1.4));
   $('#zoom-out').addEventListener('click', () => zoomBy(1 / 1.4));
 
+  const modeButtons = root.querySelectorAll('[data-mode]');
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => store.set({ mode: button.dataset.mode }));
+  }
+
   /** Reflect state + chosen projection in the UI. */
   function update(state, view) {
-    status.projection.textContent = view.name;
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
+    status.projection.textContent = view.locked ? `Locked: ${view.name}` : view.name;
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
-    status.context.textContent = `${view.family.region} band · ${view.family.level} scale · zoom ${state.zoom.toFixed(2)}×`;
+    // When locked, describe where the view is, not the locked projection's family.
+    const region = view.locked ? band(state.lat) : view.family.region;
+    const level = view.locked ? zoomLevel(state.zoom) : view.family.level;
+    status.context.textContent = `${region} band · ${level} scale · zoom ${state.zoom.toFixed(2)}×`;
     const { name, km } = closestCity(state.lat, state.lon);
     status.near.textContent = `${km <= 150 ? 'Near' : 'Closest'}: ${name}`;
 
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
-      radio.checked = radio.value === state.priority;
+      radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);
+      radio.disabled = view.locked; // a locked projection fixes what is preserved
     }
   }
 

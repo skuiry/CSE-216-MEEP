@@ -1,0 +1,205 @@
+// Learn-mode side panel: why this projection, where the switch points are,
+// measured distortion, and a projection lock. Also shows the switch toast.
+
+import { BASE, band, switchPoints, zoomLevel } from '../engine/rules.js';
+import { CATALOG } from '../engine/projections.js';
+import { lockedText, nextSwitches, whyText } from '../engine/explain.js';
+import { tissotGrid } from '../render/layers/tissot.js';
+import { ZOOM_MAX, ZOOM_MIN } from '../state.js';
+
+const BAR_W = 268;
+const BAR_H = 12;
+
+export function createLearnPanel(root, { store }) {
+  const $ = (sel) => root.querySelector(sel);
+  const panel = $('#learn-panel');
+  const toast = $('#toast');
+  const el = {
+    name: $('#lp-name'),
+    property: $('#lp-property'),
+    why: $('#lp-why'),
+    latLabel: $('#lp-lat-label'),
+    latBar: $('#lp-lat-bar'),
+    zoomLabel: $('#lp-zoom-label'),
+    zoomBar: $('#lp-zoom-bar'),
+    next: $('#lp-next'),
+    last: $('#lp-last'),
+    centreArea: $('#lp-centre-area'),
+    centreAngle: $('#lp-centre-angle'),
+    cursorArea: $('#lp-cursor-area'),
+    cursorAngle: $('#lp-cursor-angle'),
+    cursorWhere: $('#lp-cursor-where'),
+    tissot: $('#lp-tissot'),
+    tissotNote: $('#lp-tissot-note'),
+    lock: $('#lp-lock'),
+    collapse: $('#lp-collapse'),
+  };
+
+  // Lock menu, grouped by what each projection preserves.
+  const groups = { conformal: 'Conformal (true shapes)', 'equal-area': 'Equal-area (true sizes)', compromise: 'Compromise' };
+  for (const [property, label] of Object.entries(groups)) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const entry of CATALOG.filter((e) => e.name.includes(`(${property})`))) {
+      group.append(new Option(entry.name.replace(/\s*\(.*\)/, ''), entry.key));
+    }
+    el.lock.append(group);
+  }
+  el.lock.addEventListener('change', () => {
+    store.set({ lock: el.lock.value || null });
+    el.lock.blur();
+  });
+  el.tissot.addEventListener('change', () => store.set({ tissot: el.tissot.checked }));
+  el.collapse.addEventListener('click', () => {
+    const collapsed = panel.classList.toggle('collapsed');
+    el.collapse.setAttribute('aria-expanded', String(!collapsed));
+    el.collapse.textContent = collapsed ? 'Explain ▸' : 'Hide ◂';
+  });
+
+  let toastTimer = 0;
+
+  return {
+    show(visible) {
+      panel.hidden = !visible;
+      if (!visible) toast.classList.remove('visible');
+    },
+
+    update(state, view, hysteresis, lastSwitch) {
+      const { family } = view;
+      const shortName = view.name.replace(/\s*\(.*\)/, '');
+      el.name.textContent = shortName;
+      el.property.textContent = view.property;
+      el.property.dataset.kind = view.property;
+      el.why.textContent = view.locked ? lockedText(family, shortName) : whyText(family, state.lat);
+
+      // When locked, the bars show where the view actually is, not the locked family.
+      const region = view.locked ? band(state.lat) : family.region;
+      const level = view.locked ? zoomLevel(state.zoom) : family.level;
+      const ns = state.lat < 0 ? 'S' : 'N';
+      el.latLabel.textContent = `${region} band · ${Math.abs(state.lat).toFixed(1)}°${ns}`;
+      el.zoomLabel.textContent = `${level} scale · zoom ${state.zoom.toFixed(2)}×`;
+      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, view.locked);
+      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, view.locked);
+
+      el.next.replaceChildren(
+        ...(view.locked
+          ? [li('Automatic switching is off while a projection is locked.', 'muted')]
+          : nextSwitches(family, hysteresis).map((s) =>
+              li(`${s.action} → ${s.changes ? s.result.replace(/\s*\(.*\)/, '') : 'no change at this scale'}`, s.changes ? '' : 'muted'),
+            )),
+      );
+      el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
+
+      el.tissot.checked = state.tissot;
+      el.tissotNote.textContent = `Every circle is ${Math.round(tissotGrid(state.zoom).radiusKm * 2)} km across on the ground.`;
+      el.lock.value = view.locked ? state.lock : '';
+    },
+
+    /** Distortion at the map centre and under the cursor (null = cursor off map). */
+    setDistortion(centre, cursor) {
+      setCell(el.centreArea, el.centreAngle, centre);
+      setCell(el.cursorArea, el.cursorAngle, cursor?.d ?? null);
+      el.cursorWhere.textContent = cursor ? formatLonLat(cursor.lonLat) : 'Under cursor';
+    },
+
+    announce(reason, name) {
+      toast.replaceChildren(document.createTextNode(`${reason} → `), Object.assign(document.createElement('strong'), { textContent: name }));
+      toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('visible'), 3500);
+    },
+  };
+}
+
+function li(text, cls) {
+  const item = document.createElement('li');
+  item.textContent = text;
+  if (cls) item.className = cls;
+  return item;
+}
+
+function setCell(areaEl, angleEl, d) {
+  if (!d) {
+    areaEl.textContent = '—';
+    angleEl.textContent = '—';
+    areaEl.className = angleEl.className = '';
+    return;
+  }
+  areaEl.textContent = `×${d.area < 10 ? d.area.toFixed(2) : d.area.toFixed(0)}`;
+  angleEl.textContent = `${d.angle.toFixed(1)}°`;
+  // Flag clearly visible distortion: >25% area error or >10 deg of angle error.
+  areaEl.className = d.area > 1.25 || d.area < 0.8 ? 'bad' : '';
+  angleEl.className = d.angle > 10 ? 'bad' : '';
+}
+
+function formatLonLat([lon, lat]) {
+  return `${Math.abs(lat).toFixed(1)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(1)}°${lon < 0 ? 'W' : 'E'}`;
+}
+
+// --- threshold bars ---------------------------------------------------------
+
+function segmentsSvg(segments, x, current) {
+  return segments
+    .map(([name, lo, hi]) => {
+      const x0 = x(lo);
+      const w = Math.max(1, x(hi) - x0);
+      return `<rect x="${x0}" y="14" width="${w}" height="${BAR_H}" class="seg${name === current ? ' current' : ''}"><title>${name}</title></rect>`;
+    })
+    .join('');
+}
+
+function ticksSvg(ticks, x) {
+  return ticks
+    .map(([value, label]) => {
+      const px = x(value);
+      return `<line x1="${px}" x2="${px}" y1="10" y2="${14 + BAR_H + 2}" class="tick"/><text x="${px}" y="8" class="tick-label">${label}</text>`;
+    })
+    .join('');
+}
+
+function markerSvg(px) {
+  return `<path d="M${px} ${14 + BAR_H + 2} l-5 8 h10 z" class="marker"/>`;
+}
+
+function svg(content) {
+  return `<svg viewBox="-8 0 ${BAR_W + 16} 38" width="100%" role="img">${content}</svg>`;
+}
+
+function latBarSvg(region, lat, hysteresis, locked) {
+  const x = (v) => (v / 90) * BAR_W;
+  const L = switchPoints(hysteresis).lat;
+  const segments = [['tropic', 0, BASE.lat.mid], ['mid', BASE.lat.mid, BASE.lat.polar], ['polar', BASE.lat.polar, 90]];
+  // Show only the switch points that apply from the current band.
+  const ticks = locked
+    ? []
+    : {
+        tropic: [[L.tropicToMid, `${L.tropicToMid}°`]],
+        mid: [[L.midToTropic, `${L.midToTropic}°`], [L.midToPolar, `${L.midToPolar}°`]],
+        polar: [[L.polarToMid, `${L.polarToMid}°`]],
+      }[region];
+  return svg(segmentsSvg(segments, x, region) + ticksSvg(ticks, x) + markerSvg(x(Math.abs(lat))));
+}
+
+function zoomBarSvg(level, zoom, hysteresis, locked) {
+  const lo = Math.log(ZOOM_MIN);
+  const span = Math.log(ZOOM_MAX) - lo;
+  const x = (v) => ((Math.log(v) - lo) / span) * BAR_W;
+  const Z = switchPoints(hysteresis).zoom;
+  const b = BASE.zoom;
+  const segments = [
+    ['world', ZOOM_MIN, b.overview],
+    ['overview', b.overview, b.regional],
+    ['regional', b.regional, b.local],
+    ['local', b.local, ZOOM_MAX],
+  ];
+  const fmt = (v) => `${Number(v.toFixed(2))}×`;
+  const ticks = locked
+    ? []
+    : {
+        world: [[Z.worldToOverview, fmt(Z.worldToOverview)]],
+        overview: [[Z.overviewToWorld, fmt(Z.overviewToWorld)], [Z.overviewToRegional, fmt(Z.overviewToRegional)]],
+        regional: [[Z.regionalToOverview, fmt(Z.regionalToOverview)], [Z.regionalToLocal, fmt(Z.regionalToLocal)]],
+        local: [[Z.localToRegional, fmt(Z.localToRegional)]],
+      }[level];
+  return svg(segmentsSvg(segments, x, level) + ticksSvg(ticks, x) + markerSvg(x(zoom)));
+}

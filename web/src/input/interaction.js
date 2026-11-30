@@ -7,7 +7,7 @@
 
 const validLonLat = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
-export function attachInteraction(canvas, { store, getView, previewView }) {
+export function attachInteraction(canvas, { store, getView, previewView, onHover = () => {} }) {
   let drag = null;
 
   function panBy(dx, dy) {
@@ -48,7 +48,7 @@ export function attachInteraction(canvas, { store, getView, previewView }) {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag) return onHover(local(e));
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag = { x: e.clientX, y: e.clientY };
@@ -61,6 +61,7 @@ export function attachInteraction(canvas, { store, getView, previewView }) {
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', () => onHover(null));
 
   canvas.addEventListener(
     'wheel',
@@ -93,6 +94,7 @@ export function attachInteraction(canvas, { store, getView, previewView }) {
       ArrowRight: () => store.set({ lon: s.lon + step }),
       ArrowUp: () => store.set({ lat: s.lat + step }),
       ArrowDown: () => store.set({ lat: s.lat - step }),
+      t: () => store.set({ tissot: !s.tissot }), // distortion circles, as in the Python prototype
     };
     const action = actions[e.key];
     if (action) {

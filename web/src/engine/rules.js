@@ -8,17 +8,63 @@
 //
 // Tested against the Python originals: tests/rules.test.js.
 
+/** Nominal thresholds: where each band / scale starts with no hysteresis. */
+export const BASE = {
+  lat: { mid: 25, polar: 62 }, // |latitude| in degrees
+  zoom: { overview: 0.62, regional: 0.9, local: 4.0 },
+};
+
+// Switch points of the Python prototype (hysteresis = 1). Each is the nominal
+// threshold plus a margin; the margin scales with the `hysteresis` argument.
+const PYTHON_SWITCH = {
+  lat: { tropicToMid: 28, midToTropic: 22, midToPolar: 65, polarToMid: 59 },
+  zoom: {
+    worldToOverview: 0.7, overviewToWorld: 0.56,
+    overviewToRegional: 0.98, regionalToOverview: 0.82,
+    regionalToLocal: 4.45, localToRegional: 3.55,
+  },
+};
+const NOMINAL = {
+  lat: { tropicToMid: 25, midToTropic: 25, midToPolar: 62, polarToMid: 62 },
+  zoom: {
+    worldToOverview: 0.62, overviewToWorld: 0.62,
+    overviewToRegional: 0.9, regionalToOverview: 0.9,
+    regionalToLocal: 4.0, localToRegional: 4.0,
+  },
+};
+
+const round9 = (x) => Math.round(x * 1e9) / 1e9;
+const cache = new Map();
+
+/**
+ * Switch points for a hysteresis factor: 1 = Python prototype, 0 = switch
+ * exactly at the nominal thresholds, >1 = stickier.
+ */
+export function switchPoints(hysteresis = 1) {
+  if (!cache.has(hysteresis)) {
+    const scale = (group) =>
+      Object.fromEntries(
+        Object.entries(PYTHON_SWITCH[group]).map(([k, v]) => [
+          k,
+          round9(NOMINAL[group][k] + (v - NOMINAL[group][k]) * hysteresis),
+        ]),
+      );
+    cache.set(hysteresis, { lat: scale('lat'), zoom: scale('zoom') });
+  }
+  return cache.get(hysteresis);
+}
+
 /** Latitude zone of the viewport centre. */
 export function band(lat) {
   const a = Math.abs(lat);
-  return a >= 62 ? 'polar' : a >= 25 ? 'mid' : 'tropic';
+  return a >= BASE.lat.polar ? 'polar' : a >= BASE.lat.mid ? 'mid' : 'tropic';
 }
 
 /** Which class of map suits the current viewport scale. */
 export function zoomLevel(zoom) {
-  if (zoom <= 0.62) return 'world';
-  if (zoom <= 0.9) return 'overview';
-  if (zoom >= 4.0) return 'local';
+  if (zoom <= BASE.zoom.overview) return 'world';
+  if (zoom <= BASE.zoom.regional) return 'overview';
+  if (zoom >= BASE.zoom.local) return 'local';
   return 'regional';
 }
 
@@ -34,21 +80,25 @@ function freshFamily(priority, lat, zoom) {
  * @param {number} lat   viewport-centre latitude in degrees
  * @param {number} zoom  1 = ~7000 km across the viewport
  * @param {object|null} prev  family returned by the previous call, if any
+ * @param {number} hysteresis  margin factor (1 = Python prototype)
  */
-export function selectFamily(priority, lat, zoom, prev = null) {
+export function selectFamily(priority, lat, zoom, prev = null, hysteresis = 1) {
   if (!prev || prev.priority !== priority) return freshFamily(priority, lat, zoom);
+  const { lat: L, zoom: Z } = switchPoints(hysteresis);
 
   const a = Math.abs(lat);
   let region;
-  if (prev.region === 'tropic') region = a >= 28 ? 'mid' : 'tropic';
-  else if (prev.region === 'mid') region = a < 22 ? 'tropic' : a >= 65 ? 'polar' : 'mid';
-  else region = a < 59 ? 'mid' : 'polar';
+  if (prev.region === 'tropic') region = a >= L.tropicToMid ? 'mid' : 'tropic';
+  else if (prev.region === 'mid') region = a < L.midToTropic ? 'tropic' : a >= L.midToPolar ? 'polar' : 'mid';
+  else region = a < L.polarToMid ? 'mid' : 'polar';
 
   let level;
-  if (prev.level === 'world') level = zoom > 0.7 ? 'overview' : 'world';
-  else if (prev.level === 'overview') level = zoom < 0.56 ? 'world' : zoom > 0.98 ? 'regional' : 'overview';
-  else if (prev.level === 'regional') level = zoom < 0.82 ? 'overview' : zoom > 4.45 ? 'local' : 'regional';
-  else level = zoom < 3.55 ? 'regional' : 'local';
+  if (prev.level === 'world') level = zoom > Z.worldToOverview ? 'overview' : 'world';
+  else if (prev.level === 'overview')
+    level = zoom < Z.overviewToWorld ? 'world' : zoom > Z.overviewToRegional ? 'regional' : 'overview';
+  else if (prev.level === 'regional')
+    level = zoom < Z.regionalToOverview ? 'overview' : zoom > Z.regionalToLocal ? 'local' : 'regional';
+  else level = zoom < Z.localToRegional ? 'regional' : 'local';
 
   return { priority, region, level, south: lat < 0 };
 }

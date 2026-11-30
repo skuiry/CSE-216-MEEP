@@ -9,6 +9,10 @@
   <body>
     <header class="bar top">
       <h1>MEEP <span>Most Equal Earth Projection</span></h1>
+      <div class="mode-switch" role="group" aria-label="Mode">
+        <button type="button" data-mode="use" aria-pressed="true">Use</button>
+        <button type="button" data-mode="learn" aria-pressed="false">Learn</button>
+      </div>
       <div class="status" aria-live="polite">
         <strong id="status-projection">…</strong>
         <span id="status-centre"></span>
@@ -23,6 +27,51 @@
         <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
         <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
       </div>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+
+      <aside id="learn-panel" hidden aria-label="How MEEP chose this projection">
+        <button id="lp-collapse" class="collapse" type="button" aria-expanded="true">Hide ◂</button>
+        <div class="lp-body">
+          <section>
+            <div class="eyebrow">Projection</div>
+            <h2><span id="lp-name"></span> <span id="lp-property" class="tag"></span></h2>
+            <p id="lp-why"></p>
+            <p id="lp-last" class="muted small"></p>
+          </section>
+
+          <section>
+            <div class="eyebrow">Why it switches</div>
+            <div class="bar-label" id="lp-lat-label"></div>
+            <div id="lp-lat-bar" class="threshold-bar"></div>
+            <div class="bar-label" id="lp-zoom-label"></div>
+            <div id="lp-zoom-bar" class="threshold-bar"></div>
+            <ul id="lp-next" class="next"></ul>
+          </section>
+
+          <section>
+            <div class="eyebrow">Distortion</div>
+            <table class="distortion">
+              <thead>
+                <tr><th></th><th title="Area on screen vs. true area (×1 = true)">Area</th><th title="Largest angle error (0° = shapes true)">Angles</th></tr>
+              </thead>
+              <tbody>
+                <tr><th>Map centre</th><td id="lp-centre-area"></td><td id="lp-centre-angle"></td></tr>
+                <tr><th id="lp-cursor-where">Under cursor</th><td id="lp-cursor-area"></td><td id="lp-cursor-angle"></td></tr>
+              </tbody>
+            </table>
+            <label class="check"><input id="lp-tissot" type="checkbox" checked /> Distortion circles <kbd>t</kbd></label>
+            <p id="lp-tissot-note" class="muted small"></p>
+          </section>
+
+          <section>
+            <label class="eyebrow" for="lp-lock">Lock a projection</label>
+            <select id="lp-lock">
+              <option value="">Automatic (MEEP chooses)</option>
+            </select>
+          </section>
+        </div>
+      </aside>
     </main>
 
     <footer class="bar bottom">

@@ -1,13 +1,22 @@
 // Per-mode settings. The engine and renderer read these values and never check
 // which mode is active, so adding a mode means adding an entry here.
-//
-// Step 1 ships only "use". "learn" (distortion circles, animated transitions,
-// why-panel) arrives in step 2.
 
 export const MODES = {
+  // A clean, practical map: projection switches are quiet and rare.
   use: {
     label: 'Use',
-    layers: { graticule: true, borders: true },
+    hysteresis: 1.5, // wider than the Python prototype (1) so the map rarely switches under you
+    transitionMs: 220, // quick morph, just enough to avoid a jarring jump
+    layers: { graticule: true, borders: true, tissot: false },
+    panel: false, // no why-panel, no lock, no switch announcements
+  },
+  // Teaching tool: shows the distortion and explains every switch.
+  learn: {
+    label: 'Learn',
+    hysteresis: 0.5, // switches happen close to the nominal thresholds shown in the panel
+    transitionMs: 900, // slow enough to watch the shapes morph
+    layers: { graticule: true, borders: true, tissot: true },
+    panel: true,
   },
 };
 

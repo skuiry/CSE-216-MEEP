@@ -6,8 +6,11 @@ import {
   geoAzimuthalEqualArea,
   geoConicConformal,
   geoConicEqualArea,
+  geoDistance,
   geoEqualEarth,
   geoMercator,
+  geoProjection,
+  geoRotation,
   geoStereographic,
   geoTransverseMercator,
 } from 'd3-geo';
@@ -48,7 +51,45 @@ export function describe(family) {
     name = shape ? 'Mercator (conformal)' : 'Lambert cylindrical (equal-area)';
     id = `${priority}/tropic`;
   }
-  return { id, name };
+  const property = name.match(/\(([^)]+)\)/)[1]; // 'conformal' | 'equal-area' | 'compromise'
+  return { id, name, property };
+}
+
+/**
+ * Every projection MEEP can choose, with a representative family, so Learn
+ * mode can lock any of them. For polar entries, `south` follows the centre.
+ */
+export const CATALOG = [
+  ['shape', 'mid', 'world'],
+  ['area', 'mid', 'world'],
+  ['shape', 'mid', 'overview'],
+  ['area', 'mid', 'overview'],
+  ['shape', 'tropic', 'regional'],
+  ['area', 'tropic', 'regional'],
+  ['shape', 'mid', 'regional'],
+  ['area', 'mid', 'regional'],
+  ['shape', 'polar', 'regional'],
+  ['area', 'polar', 'regional'],
+  ['shape', 'tropic', 'local'],
+  ['shape', 'mid', 'local'],
+  ['area', 'mid', 'local'],
+].map(([priority, region, level]) => {
+  const family = { priority, region, level, south: false };
+  const { id, name } = describe(family);
+  return { key: id.replace(/\/[NS]$/, ''), name, family };
+});
+
+/** Family for a CATALOG key, oriented for the current centre latitude. */
+export function catalogFamily(key, lat) {
+  const entry = CATALOG.find((e) => e.key === key);
+  return entry ? { ...entry.family, south: lat < 0 } : null;
+}
+
+/** Standard parallels of the mid-latitude conics: the centre latitude +/- 8 deg. */
+export function standardParallels(lat) {
+  const sign = lat < 0 ? -1 : 1;
+  const c = clamp(Math.abs(lat), 25, 62) * sign;
+  return [c - 8, c + 8];
 }
 
 /** An unscaled d3 projection for `family`, oriented around `center`. */
@@ -78,10 +119,7 @@ function baseProjection(family, { lat, lon }) {
     // Standard parallels follow the live centre (+/- 8 deg), so the conic stays
     // tuned to the latitude in view. Clamped to the mid band so the cone never
     // degenerates (parallels symmetric about the equator).
-    const sign = lat < 0 ? -1 : 1;
-    const c = clamp(Math.abs(lat), 25, 62) * sign;
-    const parallels = [c - 8, c + 8];
-    return (shape ? geoConicConformal() : geoConicEqualArea()).parallels(parallels).rotate(meridian);
+    return (shape ? geoConicConformal() : geoConicEqualArea()).parallels(standardParallels(lat)).rotate(meridian);
   }
 
   return (shape ? geoMercator() : geoCylindricalEqualArea().parallel(0)).rotate(meridian);
@@ -100,8 +138,64 @@ export function scaleFor(zoom, width) {
 export function buildProjection(family, center, zoom, width, height) {
   const projection = baseProjection(family, center).scale(scaleFor(zoom, width)).translate([0, 0]);
   const p = projection([center.lon, center.lat]) ?? [0, 0];
-  const margin = 4;
-  return projection
-    .translate([width / 2 - p[0], height / 2 - p[1]])
-    .clipExtent([[-margin, -margin], [width + margin, height + margin]]);
+  return projection.translate([width / 2 - p[0], height / 2 - p[1]]).clipExtent(viewportExtent(width, height));
+}
+
+const viewportExtent = (width, height, margin = 4) => [[-margin, -margin], [width + margin, height + margin]];
+
+// Far-side points of azimuthal projections (and Mercator's poles) project to
+// infinity; clamp them so the blend stays finite. clipExtent trims them anyway.
+const LIMIT = 1e6;
+const finite = (v) => (Number.isFinite(v) ? clamp(v, -LIMIT, LIMIT) : v > 0 ? LIMIT : -LIMIT);
+
+/**
+ * A projection part-way between two framed projections `from` and `to`
+ * (t = 0 -> from, 1 -> to), used to morph between projections.
+ *
+ * Each point is placed by both projections and the screen positions are
+ * blended. Because both put the map centre at the middle of the viewport, the
+ * centre stays fixed for the whole morph. Wrapping it in geoProjection gives the
+ * blend d3's antimeridian cutting, adaptive resampling and viewport clipping,
+ * so lines and fills stay intact while it animates.
+ */
+export function blendProjections(from, to, t, center, width, height) {
+  const deg = 180 / Math.PI;
+  const rotation = geoRotation([-center.lon, -center.lat]);
+  const raw = (lambda, phi) => {
+    // geoProjection hands us coordinates rotated to the view centre; undo that.
+    const point = rotation.invert([lambda * deg, phi * deg]);
+    const a = from(point);
+    const b = to(point);
+    const x = finite(a[0] + (b[0] - a[0]) * t);
+    const y = finite(a[1] + (b[1] - a[1]) * t);
+    return [x, -y]; // d3 flips y after the raw projection; pre-flip so pixels come out right
+  };
+  // d3 places the projection's origin (here: the view centre) at `translate`.
+  const origin = raw(0, 0);
+  return geoProjection(raw)
+    .rotate([-center.lon, -center.lat])
+    // Only project the part of the globe that can be on screen. The far side
+    // (e.g. the opposite pole, which a conic sends to infinity) would otherwise
+    // become a giant ring around the viewport and flood the fills.
+    .clipAngle(visibleRadius([from, to], center, width, height))
+    .scale(1)
+    .translate([origin[0], -origin[1]])
+    .clipExtent(viewportExtent(width, height));
+}
+
+/**
+ * Angular radius (deg) of a circle around the centre that contains every
+ * viewport corner in each projection, plus a margin.
+ */
+function visibleRadius(projections, center, width, height) {
+  const c = [center.lon, center.lat];
+  let max = 0;
+  for (const p of projections) {
+    for (const corner of [[0, 0], [width, 0], [0, height], [width, height]]) {
+      const g = p.invert?.(corner);
+      const valid = g && Number.isFinite(g[0]) && Number.isFinite(g[1]);
+      max = Math.max(max, valid ? (geoDistance(c, g) * 180) / Math.PI : 100);
+    }
+  }
+  return clamp(max + 10, 30, 170);
 }

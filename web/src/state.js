@@ -1,10 +1,20 @@
 // A tiny observable store for the view state, kept in sync with the URL hash
 // so any view can be bookmarked or shared (#lat=..&lon=..&z=..&p=..&mode=..).
 
+import { MODES } from './modes.js';
+
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 12;
 
-export const DEFAULT_STATE = { lat: 35, lon: 10, zoom: 1, priority: 'shape', mode: 'use' };
+export const DEFAULT_STATE = {
+  lat: 35,
+  lon: 10,
+  zoom: 1,
+  priority: 'shape',
+  mode: 'use',
+  tissot: true, // distortion circles (Learn mode)
+  lock: null, // CATALOG key of a locked projection (Learn mode), or null = automatic
+};
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapLon = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
@@ -16,6 +26,9 @@ export function normalize(s) {
     lon: wrapLon(s.lon),
     zoom: clamp(s.zoom, ZOOM_MIN, ZOOM_MAX),
     priority: s.priority === 'area' ? 'area' : 'shape',
+    mode: s.mode in MODES ? s.mode : 'use',
+    tissot: s.tissot !== false,
+    lock: typeof s.lock === 'string' && s.lock ? s.lock : null,
   };
 }
 
@@ -50,9 +63,22 @@ export function stateFromHash(hash, fallback = DEFAULT_STATE) {
     zoom: num('z', fallback.zoom),
     priority: params.get('p') ?? fallback.priority,
     mode: params.get('mode') ?? fallback.mode,
+    tissot: params.has('t') ? params.get('t') !== '0' : fallback.tissot,
+    lock: params.has('lock') ? params.get('lock') : fallback.lock,
   });
 }
 
 export function hashFromState(s) {
-  return `#lat=${s.lat.toFixed(3)}&lon=${s.lon.toFixed(3)}&z=${s.zoom.toFixed(2)}&p=${s.priority}&mode=${s.mode}`;
+  const params = new URLSearchParams({
+    lat: s.lat.toFixed(3),
+    lon: s.lon.toFixed(3),
+    z: s.zoom.toFixed(2),
+    p: s.priority,
+    mode: s.mode,
+  });
+  if (s.mode === 'learn') {
+    params.set('t', s.tissot ? '1' : '0');
+    if (s.lock) params.set('lock', s.lock);
+  }
+  return `#${params}`;
 }
