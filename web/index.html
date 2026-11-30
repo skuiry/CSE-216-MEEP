@@ -91,8 +91,20 @@
       </select>
 
       <form id="search" role="search">
-        <input id="search-input" type="search" placeholder="City or lat, lon" aria-label="Search" />
+        <input
+          id="search-input"
+          type="search"
+          placeholder="City, country, or lat, lon"
+          aria-label="Search for a city, country or coordinates"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="search-list"
+          autocomplete="off"
+          spellcheck="false"
+        />
         <button type="submit">Go</button>
+        <ul id="search-list" role="listbox" aria-label="Suggestions" hidden></ul>
       </form>
 
       <fieldset class="priority">
@@ -115,7 +127,11 @@
             <dt>Choose a city</dt>
             <dd>Jump to one of 32 places, from Svalbard to McMurdo Station.</dd>
             <dt>Search</dt>
-            <dd>Type a city name (or the start of one), or coordinates as <code>lat, lon</code>, e.g. <code>32.7, -117.2</code>. Press Enter or Go.</dd>
+            <dd>
+              Any city of 15,000+ people, any country, or coordinates as <code>lat, lon</code> (e.g. <code>32.7, -117.2</code>).
+              Suggestions appear as you type; add a region or country to narrow them (<code>Springfield, IL</code>). A country
+              zooms to fit the whole country.
+            </dd>
             <dt>Preserve: Shape / Area</dt>
             <dd>
               What the map should keep true. <strong>Shape</strong> favours conformal projections: angles and the outlines of
@@ -136,6 +152,13 @@
             Drag to pan · scroll or double-click to zoom (shift + double-click zooms out) · <kbd>+</kbd> <kbd>−</kbd> and the
             arrow keys · <kbd>t</kbd> toggles the distortion circles in Learn mode. The page address keeps the current view, so
             you can share it.
+          </p>
+          <h2>Data</h2>
+          <p class="small">
+            Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> (public domain),
+            more detailed as you zoom in. Places:
+            <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>
+            (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
           </p>
         </div>
       </div>

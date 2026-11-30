@@ -12,10 +12,22 @@ import {
   geoMercator,
   geoProjection,
   geoRotation,
-  geoStereographic,
+  geoStereographicRaw,
   geoTransverseMercator,
 } from 'd3-geo';
 import { geoCylindricalEqualArea, geoMiller, geoMollweide, geoRobinson } from 'd3-geo-projection';
+
+// d3's stereographic is drawn at half scale at its centre: its formula leaves
+// out the usual factor 2, unlike every other d3 projection (all are true scale
+// at their centre or standard lines). Restore it, so a given zoom shows the
+// same ground in every projection and distortion is measured against the
+// right reference.
+const stereographicRaw = (x, y) => {
+  const [px, py] = geoStereographicRaw(x, y);
+  return [2 * px, 2 * py];
+};
+stereographicRaw.invert = (x, y) => geoStereographicRaw.invert(x / 2, y / 2);
+const geoStereographic = () => geoProjection(stereographicRaw);
 
 const EARTH_RADIUS_M = 6371000;
 // At zoom 1 the viewport is 2 * 3500 km wide (same as the Python `half = 3.5e6 / zoom`).
@@ -198,7 +210,9 @@ export function blendProjections(from, to, t, center, width, height) {
  */
 export function clipToView(projection, center, width, height) {
   if (!projection.invert) return projection;
-  const radius = visibleRadius([projection], center, width, height);
+  // A margin proportional to the view: a fixed 10° would pull a lot of
+  // off-screen geometry into close-up views, which are only a few degrees wide.
+  const radius = visibleRadius([projection], center, width, height, { margin: 0, min: 0 }) * 1.15 + 1;
   if (radius >= 120) return projection;
 
   const rotate = geoRotation([-center.lon, -center.lat]);
@@ -239,17 +253,20 @@ export function clipToView(projection, center, width, height) {
 
 /**
  * Angular radius (deg) of a circle around the centre that contains every
- * viewport corner in each projection, plus a margin.
+ * viewport corner in each projection, plus a margin. Clipping uses a generous
+ * margin; picking map tiles uses a tight one.
  */
-function visibleRadius(projections, center, width, height) {
+export function visibleRadius(projections, center, width, height, { margin = 10, min = 30 } = {}) {
   const c = [center.lon, center.lat];
   let max = 0;
   for (const p of projections) {
-    for (const corner of [[0, 0], [width, 0], [0, height], [width, height]]) {
-      const g = p.invert?.(corner);
+    // Corners plus edge midpoints: in curved projections an edge can bulge
+    // farther from the centre than its corners.
+    for (const pt of [[0, 0], [width, 0], [0, height], [width, height], [width / 2, 0], [width / 2, height], [0, height / 2], [width, height / 2]]) {
+      const g = p.invert?.(pt);
       const valid = g && Number.isFinite(g[0]) && Number.isFinite(g[1]);
       max = Math.max(max, valid ? (geoDistance(c, g) * 180) / Math.PI : 100);
     }
   }
-  return clamp(max + 10, 30, 170);
+  return clamp(max + margin, min, 170);
 }

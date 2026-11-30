@@ -7,12 +7,16 @@ import { createTransition } from './engine/transition.js';
 import { distortionAt } from './engine/distortion.js';
 import { measuredSwitchReason, switchReason } from './engine/explain.js';
 import { familyKey } from './engine/scoring.js';
-import { clipToView } from './engine/projections.js';
+import { clipToView, visibleRadius } from './engine/projections.js';
+import { fitFeature } from './engine/fit.js';
 import { createRenderer } from './render/renderer.js';
 import { attachInteraction } from './input/interaction.js';
 import { createControls } from './ui/controls.js';
 import { createLearnPanel } from './ui/learnPanel.js';
-import { loadBaseData } from './data/loader.js';
+import { createSearch } from './ui/search.js';
+import { loadCountries50, loadDetail } from './data/loader.js';
+import { createGazetteer } from './data/gazetteer.js';
+import { countryLabels } from './render/layers/labels.js';
 import { modeConfig } from './modes.js';
 
 const mapEl = document.querySelector('#map');
@@ -22,7 +26,8 @@ const store = createStore(stateFromHash(location.hash));
 const transition = createTransition();
 let family = null; // last committed automatic family, feeds the hysteresis
 let view = null; // target view: what the map is (or is morphing) toward
-let data = null;
+let detail = null; // picks 110m / 50m / 10m geometry per view (data/loader.js)
+let gazetteer = null; // offline place index, loaded after the map (data/gazetteer.js)
 let lastSwitch = null; // { reason, to } for the Learn panel
 let hoverPx = null; // cursor position over the map, for the distortion readout
 
@@ -79,19 +84,37 @@ const renderer = createRenderer(canvas, {
     if (!view) return null;
     const s = store.get();
     const layers = config(s).layers;
+    const center = { lat: s.lat, lon: s.lon };
+    const drawProjection = transition.drawProjection(now, view.projection, s, view.width, view.height);
+    // Tight circle around what is on screen: which 10m tiles to load, which labels to try.
+    const radius = visibleRadius([view.projection], center, view.width, view.height, { margin: 1, min: 0 });
+    const data = detail?.forView(s.zoom, center, radius) ?? null;
+    // Clip to what can be on screen before projecting (see clipToView).
+    const clipped = clipToView(drawProjection, center, view.width, view.height);
     return {
       width: view.width,
       height: view.height,
-      // Clip to what can be on screen before projecting (see clipToView).
-      projection: clipToView(
-        transition.drawProjection(now, view.projection, s, view.width, view.height),
-        { lat: s.lat, lon: s.lon },
-        view.width,
-        view.height,
-      ),
+      projection: clipped,
+      // Land, coast and borders are culled to the view's tiles already; only the
+      // zoomed-out 110m level can still reach the far pole (where a conic blows
+      // up), and it is small enough to clip point by point. The finer levels skip
+      // adaptive resampling (except mid-morph, where the blend is drawn as is).
+      geometryProjection:
+        data?.level === '110m' ? clipped : drawProjection === view.projection ? view.detailProjection : drawProjection,
+      pointProjection: drawProjection,
       state: s,
       data,
       layers: { ...layers, tissot: layers.tissot && s.tissot },
+      labels:
+        layers.labels && detail
+          ? {
+              cities: gazetteer?.cities ?? [],
+              countries: countryLabels(detail.countries()),
+              scale: view.projection.scale(),
+              center,
+              radius,
+            }
+          : null,
       animating: transition.active(now),
     };
   },
@@ -114,6 +137,20 @@ const controls = createControls(document.body, {
 });
 const learnPanel = createLearnPanel(document.body, { store });
 
+/** Go to a search result: cities zoom in to city scale, countries zoom to fit. */
+function goTo(entry) {
+  const s = store.get();
+  if (entry.kind === 'country') {
+    const [w, h] = size();
+    store.set(fitFeature(entry.feature, s, w, h, (candidate) => computeView(candidate, null, w, h, viewOptions(candidate))));
+  } else if (entry.kind === 'city') {
+    store.set({ lat: entry.lat, lon: entry.lon, zoom: Math.max(s.zoom, 5) });
+  } else {
+    store.set({ lat: entry.lat, lon: entry.lon });
+  }
+}
+const search = createSearch(document.body, { getGazetteer: () => gazetteer, onPick: goTo });
+
 function updateDistortion() {
   const s = store.get();
   const centre = distortionAt(view.projection, s.lon, s.lat);
@@ -130,7 +167,7 @@ let hashTimer = 0;
 function onChange(state) {
   recompute();
   renderer.request();
-  controls.update(state, view);
+  controls.update(state, view, gazetteer?.nearest(state.lat, state.lon));
   const learn = config(state).panel;
   learnPanel.show(learn);
   if (learn) {
@@ -146,12 +183,26 @@ window.addEventListener('hashchange', () => store.set(stateFromHash(location.has
 new ResizeObserver(() => onChange(store.get())).observe(mapEl);
 
 onChange(store.get());
-loadBaseData()
+const BASE_URL = import.meta.env.BASE_URL; // './' (see vite.config.js)
+
+loadDetail(`${BASE_URL}data/tiles/`, { onLoad: () => renderer.request() })
   .then((d) => {
-    data = d;
+    detail = d;
     renderer.request();
+    // Then, in the background: the city list (~0.7 MB) and 50m countries for
+    // search, "Near ..." and labels.
+    return Promise.all([
+      fetch(`${BASE_URL}data/cities.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`cities.json: ${r.status}`)))),
+      loadCountries50().catch(() => detail.countries()),
+    ]);
+  })
+  .then(([cities, countries]) => {
+    detail.useCountries(countries);
+    gazetteer = createGazetteer(cities, countries);
+    onChange(store.get()); // refresh "Near ..." now that every city is known
+    search.refresh();
   })
   .catch((err) => {
     console.error(err);
-    document.querySelector('#message').textContent = 'Could not load map data.';
+    document.querySelector('#message').textContent = detail ? 'Could not load the city list.' : 'Could not load map data.';
   });

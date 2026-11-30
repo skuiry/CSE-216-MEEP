@@ -1,14 +1,11 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
-import { CITY_NAMES, PLACES, closestCity, resolvePlace } from '../data/search.js';
+import { CITY_NAMES, PLACES, closestCity } from '../data/search.js';
 import { band, zoomLevel } from '../engine/rules.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);
   const citySelect = $('#city');
-  const searchForm = $('#search');
-  const searchInput = $('#search-input');
-  const message = $('#message');
   const status = {
     projection: $('#status-projection'),
     centre: $('#status-centre'),
@@ -23,18 +20,6 @@ export function createControls(root, { store, zoomBy }) {
     if (coords) store.set({ lat: coords[0], lon: coords[1] });
     citySelect.blur();
   });
-
-  searchForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const place = resolvePlace(searchInput.value);
-    if (!place) {
-      message.textContent = "No match. Pick a city or enter 'lat, lon'.";
-      return;
-    }
-    message.textContent = '';
-    store.set({ lat: place.lat, lon: place.lon });
-  });
-  searchInput.addEventListener('input', () => (message.textContent = ''));
 
   for (const radio of root.querySelectorAll('input[name="priority"]')) {
     radio.addEventListener('change', () => store.set({ priority: radio.value }));
@@ -77,8 +62,11 @@ export function createControls(root, { store, zoomBy }) {
     button.addEventListener('click', () => store.set({ mode: button.dataset.mode }));
   }
 
-  /** Reflect state + chosen projection in the UI. */
-  function update(state, view) {
+  /**
+   * Reflect state + chosen projection in the UI. `nearest` is the closest
+   * place ({ name, detail, km }) from the gazetteer once it has loaded.
+   */
+  function update(state, view, nearest = null) {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
     status.projection.textContent = view.locked ? `Locked: ${view.name}` : view.name;
     const ns = state.lat < 0 ? 'S' : 'N';
@@ -89,8 +77,10 @@ export function createControls(root, { store, zoomBy }) {
     const region = byRules ? view.family.region : band(state.lat);
     const level = byRules ? view.family.level : zoomLevel(state.zoom);
     status.context.textContent = `${region} band · ${level} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
-    const { name, km } = closestCity(state.lat, state.lon);
-    status.near.textContent = `${km <= 150 ? 'Near' : 'Closest'}: ${name}`;
+    const near = nearest ?? closestCity(state.lat, state.lon); // preset list until the city list loads
+    status.near.textContent =
+      near.km <= 150 ? `Near ${near.name}` : `Closest city: ${near.name} (${Math.round(near.km).toLocaleString()} km)`;
+    status.near.title = near.detail ? `${near.name}, ${near.detail}` : near.name;
 
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
       radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);

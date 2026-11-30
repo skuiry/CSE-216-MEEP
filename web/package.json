@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "fixtures": "python3 scripts/gen_rules_fixture.py",
-    "evaluate": "node scripts/evaluate.js"
+    "evaluate": "node scripts/evaluate.js",
+    "build:cities": "node scripts/build-cities.js",
+    "build:tiles": "node scripts/build-tiles.js"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",
@@ -19,6 +21,8 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "lineclip": "^2.0.0",
+    "polygon-clipping": "^0.15.7",
     "vite": "^6.3.0",
     "vitest": "^4.1.12"
   },

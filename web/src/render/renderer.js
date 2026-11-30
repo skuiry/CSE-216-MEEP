@@ -4,10 +4,13 @@
 
 import { drawBase } from './layers/base.js';
 import { drawTissot } from './layers/tissot.js';
+import { drawLabels } from './layers/labels.js';
 
 /**
  * getFrame(now) returns what to draw:
- *   { width, height, projection, state, data, layers, animating }
+ *   { width, height, projection, pointProjection, state, data, layers, labels, animating }
+ * `projection` draws geometry (clipped to the view); `pointProjection` places
+ * single points such as labels; `labels` is null when labels are off.
  */
 export function createRenderer(canvas, { getFrame, onFrame = () => {} }) {
   const ctx = canvas.getContext('2d');
@@ -32,6 +35,15 @@ export function createRenderer(canvas, { getFrame, onFrame = () => {} }) {
     sizeCanvas(frame.width, frame.height);
     drawBase(ctx, frame, frame.data, frame.layers);
     if (frame.data && frame.layers.tissot) drawTissot(ctx, frame.projection, frame.state);
+    if (frame.labels) {
+      drawLabels(ctx, {
+        ...frame.labels,
+        projection: frame.pointProjection,
+        width: frame.width,
+        height: frame.height,
+        zoom: frame.state.zoom,
+      });
+    }
     drawCentreMark(ctx, frame);
     onFrame(performance.now() - t0); // draw time in ms, shown in the status bar
     if (frame.animating) request();

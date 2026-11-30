@@ -1,6 +1,6 @@
 # MEEP in the browser
 
-A browser version of the adaptive projection map. It uses the same selection rules as `adaptive_projection_map_live_v3.py`, but D3 reprojects the whole map every frame (about 8 ms), so panning and projection switches are smooth. The Python prototypes in the repo root are unchanged.
+A browser version of the adaptive projection map. It uses the same selection rules as `adaptive_projection_map_live_v3.py`, but D3 reprojects the map every frame (typically 4–10 ms), so panning and projection switches are smooth. Coastlines get more detailed as you zoom in, and you can search for any city of 15,000+ people or any country. The Python prototypes in the repo root are unchanged.
 
 ## Run it
 
@@ -21,10 +21,12 @@ Other commands:
 | `npm run preview` | Serves the built `dist/` locally |
 | `npm run fixtures` | Regenerates `tests/fixtures/python_rules.json` from the Python v3 file (needs only `python3`, not cartopy) |
 | `npm run evaluate` | Scores every selection strategy over 320 views and prints a report (`-- --out EVALUATION.md` saves it) |
+| `npm run build:tiles` | Rebuilds the map tiles in `public/data/tiles/` from world-atlas (about 10 s) |
+| `npm run build:cities -- <folder>` | Rebuilds `public/data/cities.json` from GeoNames files downloaded into `<folder>` (see below) |
 
 **Deploy:** `.github/workflows/deploy.yml` tests, builds and publishes the site to GitHub Pages on every push to `main`. One-time setup: in the repo's Settings → Pages, set Source to "GitHub Actions". `vite.config.js` uses relative paths (`base: './'`) so the site works from the repo's subfolder.
 
-**Controls:** drag to pan, scroll or double-click to zoom (shift + double-click zooms out), `+`/`-` and the arrow keys, the city list, the search box (city name or `lat, lon`), and Shape/Area. The URL keeps the current view, so you can bookmark or share a link to it.
+**Controls:** drag to pan, scroll or double-click to zoom (shift + double-click zooms out), `+`/`-` and the arrow keys, the preset city list, the search box, and Shape/Area. The search box takes a city, a country, or `lat, lon`, and suggests matches as you type. The URL keeps the current view, so you can bookmark or share a link to it. The ⓘ button in the bottom bar explains each control.
 
 ## Two modes
 
@@ -76,6 +78,52 @@ This is the proposal's research question (iv): does adaptive selection measurabl
 - **The rules lose at world and continental zoom.** The minimum zoom (0.5×) still only shows about 14,000 × 8,300 km. The world projections the rules pick there (Robinson, Equal Earth, Miller, Mollweide) are built for the whole globe, and over a view that size a conic or view-centred azimuthal distorts far less. At regional and local zoom, the rules are close to the measured best.
 - **Caveat:** the score only measures distortion. It doesn't capture familiarity (people know what a Robinson world map looks like) or how the map's outline looks.
 
+## Map detail, search and labels
+
+### Detail levels
+The map uses Natural Earth land and borders (via world-atlas) at three levels of detail, chosen by zoom:
+
+| Level | Zoom | Download (compressed) |
+|---|---|---|
+| 110m | below 3× | 49 KB, at start |
+| 50m | 3–9× | 270 KB, the first time it's needed |
+| 10m | 9× and closer | 10° tiles of up to ~30 KB each, only for what's on screen (1.1 MB for the whole world) |
+
+- **Thresholds** have a little hysteresis, so the level doesn't flicker at a boundary.
+- **Fallback:** while a finer level loads, the map keeps drawing the coarser one.
+- **Why these thresholds:** they keep a frame within budget on the densest coastlines (Norway, Chile, the Canadian Arctic). 10m at zoom 6 would put about 50,000 coastline points on screen in Norway alone.
+
+**Tiles:** `scripts/build-tiles.js` cuts each level into 10° tiles, and each tile further into cells (5° at 50m, 2.5° at 10m). Each frame then only draws the pieces near the view (`src/data/tiles.js`): it picks tiles from the visible circle, then checks each piece's bounding box. Getting the tiles right took some care:
+- **Exact polygon intersection** (`polygon-clipping`), not the simpler Sutherland–Hodgman method. Sutherland–Hodgman joins the parts of a coastline that leaves and re-enters a cell with zero-width "bridges", and d3, which reads polygons on the sphere, loses area on those.
+- **The antimeridian:**
+  - Outlines that cross 180° (Fiji, Chukotka) are "unwrapped" before cutting, along with their holes. Without moving the holes too, the Caspian Sea disappeared.
+  - Antarctica, which circles the South Pole, gets an explicit detour along the 180° line through the pole.
+- **Coastlines:** drawn from the tiles' outlines, minus the cuts along cell edges.
+- **One fill for all pieces**, so shared edges leave no seams.
+- **world-atlas's own 10m file** has a few zero-area islets (Maldives) that d3 reads as covering the globe. The tiles leave them out.
+- **Tests:**
+  - Every level, tiled, draws the same land as the full file.
+  - The tiles add up to the full land area.
+  - No piece is inside-out.
+  - The densest views stay within a point budget.
+
+### Search and "Near …"
+- **Offline place list:** `public/data/cities.json` holds about 32,000 cities from [GeoNames](https://www.geonames.org) (every city of 15,000+ people, CC BY 4.0 — credited in the ⓘ panel). Add the 50m Natural Earth countries and the prototype's preset places (`src/data/gazetteer.js`). No server or API key is needed.
+- **Ranking:** exact name, then prefix, then word prefix, then other substrings. Ties go to countries first, then the larger population.
+- **Matching:** accents are ignored (`sao paulo` finds São Paulo). A region or country after a comma narrows the results (`Springfield, IL`, `London, CA`). Common country short names work (`usa`, `uk`, `uae`).
+- **Where a result takes you:**
+  - Cities zoom to city scale.
+  - Countries zoom to fit their main landmass in the projection MEEP chooses there (`src/engine/fit.js`), ignoring far-flung territories.
+  - Coordinates keep the current zoom.
+- **The status line** names the nearest city anywhere ("Near Bergen", or "Closest city: Yellowknife (1,472 km)" in empty places).
+- **Rebuilding the list:** download `cities15000.zip` (unzip it), `admin1CodesASCII.txt` and `countryInfo.txt` from `https://download.geonames.org/export/dump/` into an empty folder outside the repo, then run `npm run build:cities -- <folder>`. The build skips city districts, such as Paris's arrondissements, which GeoNames lists as separate places.
+
+### Labels (Use mode)
+- **Countries** are labelled while they're large on screen.
+- **Cities** appear by population as you zoom in. National capitals count as 4× their population, so Paris (2.1M within city limits) appears as early as an 8M city.
+- **Overlaps** are avoided: countries are placed first, then cities from largest to smallest, and any label that would overlap one already placed is skipped.
+- **Learn mode** has no labels, so the distortion circles stay readable.
+
 ## How it works
 
 ```
@@ -94,17 +142,20 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 | `src/engine/explain.js` | Learn-mode text: why this projection, why it switched, what switches next |
 | `src/engine/scoring.js` | Distortion score of each candidate over the view; the measured selector |
 | `scripts/evaluate.js` | The evaluation behind EVALUATION.md |
-| `src/render/` | Canvas renderer, base map layer, distortion-circle layer |
+| `src/render/` | Canvas renderer, base map layer, distortion-circle layer, labels |
 | `src/input/interaction.js` | Pan through the projection's inverse, zoom about the cursor, hover |
-| `src/data/` | Natural Earth 110m loader (world-atlas) and city search |
+| `src/data/loader.js`, `src/data/tiles.js` | Detail levels and map tiles: which to load and which pieces to draw |
+| `src/data/gazetteer.js` | Offline place index: search, nearest city, label candidates |
+| `src/engine/fit.js` | Zoom-to-fit for countries |
+| `scripts/build-tiles.js`, `scripts/build-cities.js` | Build the map tiles and the city list |
 | `src/modes.js` | Per-mode settings (hysteresis, morph duration, layers, panel) |
-| `src/ui/controls.js`, `src/ui/learnPanel.js` | Toolbar, status line, Learn panel and switch notes |
+| `src/ui/controls.js`, `src/ui/search.js`, `src/ui/learnPanel.js` | Toolbar and status line, search box with suggestions, Learn panel and switch notes |
 
 ### Differences from the Python prototype
 
 - **No quantization or projection cache.** Python rounds the centre longitude to 15° (and latitude to 10° for conics) so cached axes can be reused. Here the projection is re-centred on the exact view centre every frame, and the conic's standard parallels follow the centre latitude (±8°). Only the band and zoom hysteresis remain. At factor 1 it matches Python exactly (tested); each mode scales the margins.
 - **Panning rotates the globe** instead of shifting axis limits, so the map can't slide off the edge of the projection.
-- **Same scale in every projection.** At a given zoom, one degree is about the same size on screen whichever projection is chosen, so a switch doesn't jump in scale.
+- **Same scale in every projection.** At a given zoom, one degree is about the same size on screen whichever projection is chosen, so a switch doesn't jump in scale. (d3's stereographic projection is drawn at half scale at its centre, unlike every other d3 projection, so MEEP wraps it with the missing factor of 2.)
 - **Coordinate search accepts decimals** (`32.7, -117.2`). The pattern in v3 has stray `**` characters that make coordinate searches fail.
 
 ## Next steps
@@ -112,4 +163,4 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 1. ~~Shared core + bare-bones Use mode~~
 2. ~~Learn mode: distortion circles, animated projection transitions, why-panel, lock projection~~
 3. ~~Distortion scoring: measure each candidate projection over the viewport and pick the lowest~~
-4. More detail when zoomed in (50m/10m data) and search for any place
+4. ~~More detail when zoomed in (50m/10m data) and search for any place~~

@@ -43,5 +43,9 @@ export function computeView(
 
   const center = { lat: state.lat, lon: state.lon };
   const projection = buildProjection(family, center, state.zoom, width, height);
-  return { family, projection, ...describe(family), source, locked: source === 'locked', scores, width, height };
+  // The same projection without d3's adaptive resampling, for the detailed
+  // map levels: their segments are already a pixel or two long, so the extra
+  // curve-following points cost time and change nothing on screen.
+  const detailProjection = buildProjection(family, center, state.zoom, width, height).precision(0);
+  return { family, projection, detailProjection, ...describe(family), source, locked: source === 'locked', scores, width, height };
 }

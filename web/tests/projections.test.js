@@ -49,7 +49,10 @@ describe('buildProjection', () => {
       return Math.hypot(a[0] - b[0], a[1] - b[1]);
     });
     const ratio = Math.max(...sizes) / Math.min(...sizes);
-    expect(ratio).toBeLessThan(3);
+    // Tight bound: d3's stereographic used to come out at half scale (2x) and a
+    // loose bound let it slip through. The rest is real scale variation (e.g.
+    // Mercator away from the equator).
+    expect(ratio).toBeLessThan(1.6);
   });
 });
 

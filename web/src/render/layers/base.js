@@ -15,8 +15,15 @@ export const COLORS = {
   sphereEdge: '#a9b8bc',
 };
 
+/**
+ * view.projection          for the ocean outline and graticule: clipped to the
+ *                          view, since they run through the far side of the globe
+ * view.geometryProjection  for land, coast and borders, which are already culled
+ *                          to the view's tiles (see data/tiles.js)
+ */
 export function drawBase(ctx, view, data, layers) {
   const path = geoPath(view.projection, ctx);
+  const geometry = geoPath(view.geometryProjection ?? view.projection, ctx);
 
   ctx.fillStyle = COLORS.outside;
   ctx.fillRect(0, 0, view.width, view.height);
@@ -37,21 +44,22 @@ export function drawBase(ctx, view, data, layers) {
   }
 
   ctx.beginPath();
-  path(data.land);
+  geometry(data.land);
   ctx.fillStyle = COLORS.land;
   ctx.fill();
 
   if (layers.borders) {
     ctx.beginPath();
-    path(data.borders);
+    geometry(data.borders);
     ctx.strokeStyle = COLORS.borders;
     ctx.lineWidth = 0.5;
     ctx.stroke();
   }
 
-  // Coastline = the land outline (re-uses the path just filled).
+  // Coastline: the tiles' coast lines (their land outlines also include the
+  // cuts along tile edges, which aren't coast).
   ctx.beginPath();
-  path(data.land);
+  geometry(data.coast ?? data.land);
   ctx.strokeStyle = COLORS.coast;
   ctx.lineWidth = 0.8;
   ctx.stroke();
