@@ -98,6 +98,7 @@ The map uses Natural Earth land and borders (via world-atlas) at three levels of
 - **The antimeridian:**
   - Outlines that cross 180° (Fiji, Chukotka) are "unwrapped" before cutting, along with their holes. Without moving the holes too, the Caspian Sea disappeared.
   - Antarctica, which circles the South Pole, gets an explicit detour along the 180° line through the pole.
+  - Cells that touch the South Pole have two corners there (e.g. 140°W and 130°W at 90°S), which are the same point. When loading, the app merges them into one; the zero-length edge between them made d3 draw some views near Antarctica as solid land.
 - **Coastlines:** drawn from the tiles' outlines, minus the cuts along cell edges.
 - **One fill for all pieces**, so shared edges leave no seams.
 - **world-atlas's own 10m file** has a few zero-area islets (Maldives) that d3 reads as covering the globe. The tiles leave them out.

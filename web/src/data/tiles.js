@@ -96,12 +96,29 @@ export function decodeTile(key, json, { tileSize, subSize = tileSize, quant }) {
   const polygons = json.land.map((poly) => poly.map(decodeLine));
   return {
     land: polygons.map((poly) => {
-      const rings = poly.map(toDeg);
+      const rings = poly.map((ring) => mergePoleCorners(toDeg(ring)));
       return piece(rings, rings[0]);
     }),
     coast: coastFromRings(polygons.flat(), grid).map((l) => piece(toDeg(l))),
     borders: json.borders.map((l) => piece(toDeg(decodeLine(l)))),
   };
+}
+
+/**
+ * Antarctic cells touching the South Pole have two corners there, e.g.
+ * [-140, -90] and [-130, -90]: the same point on the globe, joined by an edge
+ * of zero length. When d3 clips such a ring to a circle that contains the
+ * pole (clipToView), that edge can flip its inside/outside test and the piece
+ * fills the whole screen with land. Keep one corner per visit to a pole; the
+ * meridian edges on either side still bound the same area.
+ * `ring` is closed (last point = first).
+ */
+export function mergePoleCorners(ring) {
+  const open = ring.slice(0, -1);
+  const n = open.length;
+  const atPole = (p) => Math.abs(p[1]) === 90;
+  const out = open.filter((p, i) => !(atPole(p) && open[(i - 1 + n) % n][1] === p[1]));
+  return out.length >= 3 && out.length < n ? [...out, out[0]] : ring;
 }
 
 /** Pieces whose bbox overlaps the box (trying ±360° copies across the antimeridian). */

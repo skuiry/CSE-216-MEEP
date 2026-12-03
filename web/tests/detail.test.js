@@ -7,7 +7,7 @@ import { geoArea, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { clipToView, visibleRadius } from '../src/engine/projections.js';
 import { computeView } from '../src/engine/view.js';
-import { coastFromRings, createTileLevel, decodeTile, tilesForCircle } from '../src/data/tiles.js';
+import { coastFromRings, createTileLevel, decodeTile, mergePoleCorners, tilesForCircle } from '../src/data/tiles.js';
 import { DETAIL_LEVELS, detailLevel } from '../src/data/loader.js';
 import { createGazetteer, fold } from '../src/data/gazetteer.js';
 import { fitFeature, mainPolygons } from '../src/engine/fit.js';
@@ -322,5 +322,66 @@ describe('labels', () => {
   it('build files exist (run npm run build:tiles / build:cities if not)', () => {
     for (const f of ['110m.json', '50m.json', '10m/index.json']) expect(existsSync(new URL(f, TILES)), f).toBe(true);
     expect(citiesData.source).toMatch(/GeoNames/);
+  });
+});
+
+describe('South Pole tile corners', () => {
+  // Records the screen polygons geoPath draws, and tests a pixel the way
+  // canvas fill() does (nonzero winding).
+  function drawn(projection, geometry) {
+    const rings = [];
+    geoPath(projection, {
+      moveTo: (x, y) => rings.push([[x, y]]),
+      lineTo: (x, y) => rings.at(-1).push([x, y]),
+      closePath() {},
+      arc() {},
+    })(geometry);
+    return (px, py) => {
+      let w = 0;
+      for (const r of rings) {
+        for (let i = 0; i < r.length; i++) {
+          const [x1, y1] = r[i];
+          const [x2, y2] = r[(i + 1) % r.length];
+          const side = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
+          if (y1 <= py) {
+            if (y2 > py && side > 0) w++;
+          } else if (y2 <= py && side < 0) w--;
+        }
+      }
+      return w !== 0;
+    };
+  }
+
+  it('merges a ring’s repeated corners at a pole into one', () => {
+    const cell = [[-140, -90], [-140, -80], [-130, -80], [-130, -90], [-140, -90]];
+    expect(mergePoleCorners(cell)).toEqual([[-140, -80], [-130, -80], [-130, -90], [-140, -80]]);
+    const plain = [[0, 0], [10, 0], [10, 10], [0, 0]];
+    expect(mergePoleCorners(plain)).toBe(plain);
+  });
+
+  it('does not fill the screen with land over the Southern Ocean (61.2°S 47.6°E, zoom 1.16)', async () => {
+    // Reported view: the whole map turned to land at a 1512 x 770 map size.
+    const center = { lat: -61.198384273344836, lon: 47.595517893445454 };
+    const [w, h] = [1512, 770];
+    const v = computeView({ ...center, zoom: 1.1577001343051438, priority: 'shape', selector: 'rules' }, null, w, h);
+    const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
+    expect(drawn(clipToView(v.projection, center, w, h), g.land)(w / 2, h / 2)).toBe(false);
+  });
+
+  it('no southern view draws inside-out land', async () => {
+    let seed = 3;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 400; k++) {
+      const [w, h] = [Math.round(600 + rnd() * 1500), Math.round(400 + rnd() * 800)];
+      const center = { lat: -50 - rnd() * 40, lon: -180 + rnd() * 360 };
+      const state = { ...center, zoom: 0.9 + rnd() * 2.1, priority: rnd() < 0.5 ? 'shape' : 'area', selector: 'rules' };
+      const v = computeView(state, null, w, h);
+      const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
+      const inLand = drawn(clipToView(v.projection, center, w, h), g.land);
+      // Inside-out land covers the centre and all four corners at once. Only
+      // count it where the centre is ocean on the ground (north of Antarctica).
+      const all = [[w / 2, h / 2], [3, 3], [w - 3, 3], [3, h - 3], [w - 3, h - 3]].every(([x, y]) => inLand(x, y));
+      if (v.projection.invert([w / 2, h / 2])[1] > -70) expect(all, JSON.stringify(state)).toBe(false);
+    }
   });
 });
