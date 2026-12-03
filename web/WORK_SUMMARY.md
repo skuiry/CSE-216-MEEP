@@ -95,6 +95,74 @@ The Learn panel contains:
 - **Lock a projection:** forces any of the 13 projections, so you can see what goes wrong, e.g. lock Mercator and pan to Greenland. The lock is saved in the link.
 - **Switch notes:** a short note appears whenever the projection changes, saying why.
 
+### Which projection is used, and when (the rules)
+
+With **Choose by: Rules** (the default), the projection depends on three things only:
+
+1. **Priority:** Shape or Area (bottom bar).
+2. **Zoom:** gives one of four zoom levels.
+3. **Latitude of the map centre:** gives one of three latitude bands. Longitude never matters; the projection is just rotated to the centre meridian.
+
+Code: `src/engine/rules.js` picks the level and band, and `src/engine/projections.js` (`describe`, `baseProjection`) turns them into a d3 projection. **Choose by: Measured** ignores these rules and picks the lowest distortion score (section 6). A Learn-mode lock overrides both.
+
+**Zoom levels.** Zoom 1× = about 7,000 km across the viewport width, so the width is roughly 7,000 / zoom km.
+
+| Level (UI name) | Zoom (nominal) | Viewport width | Does latitude matter? |
+|---|---|---|---|
+| World | 0.5× – 0.62× | ~14,000 – 11,300 km | No |
+| Overview ("continental") | above 0.62× up to 0.9× | ~11,300 – 7,800 km | No |
+| Regional | above 0.9×, below 4× | ~7,800 – 1,750 km | Yes, all three bands |
+| Local | 4× – 12× | ~1,750 – 580 km | Only for Shape: tropic or not |
+
+**Latitude bands** (absolute latitude of the centre, so north and south are treated alike):
+
+| Band | Nominal range |
+|---|---|
+| Tropic | below 25° |
+| Mid-latitude | 25° up to 62° |
+| Polar | 62° and up |
+
+**Projection for each combination:**
+
+| Zoom level | Band | Shape priority | Area priority |
+|---|---|---|---|
+| World | any | Robinson (compromise) | Equal Earth |
+| Overview | any | Miller cylindrical (compromise) | Mollweide |
+| Regional | Tropic | Mercator | Lambert cylindrical equal-area |
+| Regional | Mid | Lambert conformal conic | Albers equal-area conic |
+| Regional | Polar | Polar stereographic | Polar Lambert azimuthal equal-area |
+| Local | Tropic | Transverse Mercator | Lambert azimuthal equal-area |
+| Local | Mid or polar | Stereographic | Lambert azimuthal equal-area |
+
+Details:
+
+- **World and overview** projections are centred on the centre's meridian.
+- **Conics (regional, mid):** the standard parallels are the centre latitude ± 8°, with the centre clamped to 25°–62° first. Paris (48.9° N) gets 40.9° and 56.9°. They follow the centre continuously; nothing is rounded.
+- **Polar (regional):** centred on the North Pole if the centre is north of the equator, otherwise on the South Pole.
+- **Local:** centred on the map centre itself (oblique). For Area priority the band makes no difference.
+- The "why" text in Learn mode and the switch notes are generated from these same tables, so they always agree.
+
+**Example:** Shape priority, centre on Paris. At 0.5× it's Robinson; zooming in, it becomes Miller past ~0.62×, Lambert conformal conic past ~0.9×, and stereographic past ~4× (nominal points; the exact ones depend on the mode, see below). Pan south to the Sahara (around 18° N) at 2× and it becomes Mercator; pan north past ~62° N and it becomes polar stereographic.
+
+**Hysteresis: the actual switch points.** The nominal thresholds above are where a fresh view is classified (page load, changing priority or selector). After that, each switch needs the centre to move a margin past the threshold, and to come back further to switch back. This stops the map flickering when the centre sits on a threshold. The margin is the Python prototype's margin times the mode's hysteresis factor (`src/modes.js`):
+
+| Switch | Nominal | Learn (0.5×) | Python (1×) | Use (1.5×) |
+|---|---|---|---|---|
+| Tropic → mid (moving away from the equator) | 25° | 26.5° | 28° | 29.5° |
+| Mid → tropic | 25° | 23.5° | 22° | 20.5° |
+| Mid → polar | 62° | 63.5° | 65° | 66.5° |
+| Polar → mid | 62° | 60.5° | 59° | 57.5° |
+| World → overview (zoom in) | 0.62× | 0.66× | 0.70× | 0.74× |
+| Overview → world (zoom out) | 0.62× | 0.59× | 0.56× | 0.53× |
+| Overview → regional | 0.9× | 0.94× | 0.98× | 1.02× |
+| Regional → overview | 0.9× | 0.86× | 0.82× | 0.78× |
+| Regional → local | 4× | 4.225× | 4.45× | 4.675× |
+| Local → regional | 4× | 3.775× | 3.55× | 3.325× |
+
+So in Use mode, zooming in from 1× over Paris stays on the conic until 4.675×, and once local, you have to zoom back out below 3.325× to get the conic again.
+
+Each step moves at most one band and one level, as in Python. A jump (search, a link) can cross several thresholds at once, so the step repeats until the result stops changing: jumping from 0.5× straight to 5× ends at local, not one level up.
+
 ---
 
 ## 3. How it is built
