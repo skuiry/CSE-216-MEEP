@@ -30,7 +30,7 @@ Other commands:
 
 ## Two modes
 
-Switch with **Use / Learn** at the top. Both run the same engine with different settings in `src/modes.js`.
+Switch with **Use / Learn** at the top. The **About** tab next to them explains the rules, what each projection is good for, and how distortion is measured. Its thresholds, weights and example numbers are read from the engine code, so they always match the map (`src/ui/about.js`). Both run the same engine with different settings in `src/modes.js`.
 
 | | Use | Learn |
 |---|---|---|
@@ -155,6 +155,7 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 ### Differences from the Python prototype
 
 - **No quantization or projection cache.** Python rounds the centre longitude to 15° (and latitude to 10° for conics) so cached axes can be reused. Here the projection is re-centred on the exact view centre every frame, and the conic's standard parallels follow the centre latitude (±8°). Only the band and zoom hysteresis remain. At factor 1 it matches Python exactly (tested); each mode scales the margins.
+- **Jumps land on the right projection.** Python's rules move at most one band and one zoom level per update. That is fine for a drag, but a search or link that jumps from zoom 0.5 to 5 would stop at continental scale. Here the step repeats until the choice is stable. A single step still matches Python exactly (tested).
 - **Panning rotates the globe** instead of shifting axis limits, so the map can't slide off the edge of the projection.
 - **Same scale in every projection.** At a given zoom, one degree is about the same size on screen whichever projection is chosen, so a switch doesn't jump in scale. (d3's stereographic projection is drawn at half scale at its centre, unlike every other d3 projection, so MEEP wraps it with the missing factor of 2.)
 - **Coordinate search accepts decimals** (`32.7, -117.2`). The pattern in v3 has stray `**` characters that make coordinate searches fail.

@@ -81,9 +81,26 @@ function freshFamily(priority, lat, zoom) {
  * @param {number} zoom  1 = ~7000 km across the viewport
  * @param {object|null} prev  family returned by the previous call, if any
  * @param {number} hysteresis  margin factor (1 = Python prototype)
+ *
+ * Each step moves at most one band and one zoom level, as in Python. A jump
+ * (search, a link) can cross several thresholds at once, so the step repeats
+ * until the family stops changing: zooming from 0.5x straight to 5x ends at
+ * local scale, not one level up at continental scale. A single step, which is
+ * all a drag or a scroll ever needs, gives exactly the Python result.
  */
 export function selectFamily(priority, lat, zoom, prev = null, hysteresis = 1) {
   if (!prev || prev.priority !== priority) return freshFamily(priority, lat, zoom);
+  let family = prev;
+  for (let i = 0; i < 4; i++) {
+    const next = step(priority, lat, zoom, family, hysteresis);
+    if (next.region === family.region && next.level === family.level) return next;
+    family = next;
+  }
+  return family;
+}
+
+/** One hysteresis step from `prev` (at most one band and one level). */
+function step(priority, lat, zoom, prev, hysteresis) {
   const { lat: L, zoom: Z } = switchPoints(hysteresis);
 
   const a = Math.abs(lat);

@@ -26,3 +26,20 @@ describe('selectFamily matches adaptive_key from the Python prototype', () => {
     });
   });
 });
+
+describe('selectFamily after a jump', () => {
+  it('crosses several thresholds at once (search result, link)', () => {
+    const world = selectFamily('shape', 40, 0.5);
+    expect(world.level).toBe('world');
+    const city = selectFamily('shape', 40, 5, world, 1.5);
+    expect(city.level).toBe('local'); // not one step up, at continental scale
+    const tropics = selectFamily('shape', 5, 1.5);
+    expect(selectFamily('shape', 80, 1.5, tropics, 1.5).region).toBe('polar');
+  });
+
+  it('still holds the previous choice inside the hysteresis margin', () => {
+    const regional = selectFamily('shape', 40, 2);
+    expect(selectFamily('shape', 40, 4.2, regional, 1).level).toBe('regional'); // switch point is 4.45
+    expect(selectFamily('shape', 40, 4.5, regional, 1).level).toBe('local');
+  });
+});

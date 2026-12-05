@@ -14,6 +14,7 @@ import { attachInteraction } from './input/interaction.js';
 import { createControls } from './ui/controls.js';
 import { createLearnPanel } from './ui/learnPanel.js';
 import { createSearch } from './ui/search.js';
+import { createAbout } from './ui/about.js';
 import { loadCountries50, loadDetail } from './data/loader.js';
 import { createGazetteer } from './data/gazetteer.js';
 import { countryLabels } from './render/layers/labels.js';
@@ -136,6 +137,7 @@ const controls = createControls(document.body, {
   zoomBy: (f) => zoomAt(view.width / 2, view.height / 2, f),
 });
 const learnPanel = createLearnPanel(document.body, { store });
+createAbout(document.body, { store });
 
 /** Go to a search result: cities zoom in to city scale, countries zoom to fit. */
 function goTo(entry) {

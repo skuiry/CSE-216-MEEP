@@ -67,7 +67,8 @@ export function createControls(root, { store, zoomBy }) {
    * place ({ name, detail, km }) from the gazetteer once it has loaded.
    */
   function update(state, view, nearest = null) {
-    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
+    const aboutOpen = document.body.dataset.page === 'about'; // the About tab is pressed instead (ui/about.js)
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(!aboutOpen && button.dataset.mode === state.mode));
     status.projection.textContent = view.locked ? `Locked: ${view.name}` : view.name;
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';

@@ -81,6 +81,7 @@ export function attachInteraction(canvas, { store, getView, previewView, onHover
 
   window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, select, textarea')) return;
+    if (document.body.dataset.page === 'about') return; // keys scroll the About page, not the map
     const view = getView();
     const cx = view.width / 2;
     const cy = view.height / 2;

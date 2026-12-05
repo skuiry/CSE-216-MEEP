@@ -12,6 +12,7 @@
       <div class="mode-switch" role="group" aria-label="Mode">
         <button type="button" data-mode="use" aria-pressed="true">Use</button>
         <button type="button" data-mode="learn" aria-pressed="false">Learn</button>
+        <button type="button" data-page="about" aria-pressed="false">About</button>
       </div>
       <div class="status" aria-live="polite">
         <strong id="status-projection">…</strong>
@@ -85,6 +86,10 @@
       </aside>
     </main>
 
+    <section id="about" hidden tabindex="-1" aria-label="About MEEP">
+      <div class="about-body"></div>
+    </section>
+
     <footer class="bar bottom">
       <select id="city" aria-label="Choose a city">
         <option value="" selected disabled>Choose a city…</option>
@@ -153,6 +158,7 @@
             arrow keys · <kbd>t</kbd> toggles the distortion circles in Learn mode. The page address keeps the current view, so
             you can share it.
           </p>
+          <p class="small">How the rules and distortion scores work: see the <strong>About</strong> tab at the top.</p>
           <h2>Data</h2>
           <p class="small">
             Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> (public domain),
