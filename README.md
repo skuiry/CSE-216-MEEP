@@ -1,8 +1,24 @@
-# CSE-216-MEEP
-## Setup
-Run the install.ps1 file to create a virtual environment with the required libraries
-## Requirements
-- cartopy
+# MEEP: Most Equal Earth Project
 
-## Notes
-Currently, only specific cities are supported which can be seen in the code. v2 adds these cities to a dropdown that you can select from (so you don't have to guess). The intent is to take the search bar from v1 and generalize projection mapping so any city can be used. This would require some sort of integration with a geospatial database which is in the works. Only a handful of projections are currently supported as well since this is just a basic prototype. 
+MEEP teaches people about map projections and why different parts of the world can't use the same projection.
+
+**Why it matters:** You can't flatten a globe onto a 2D map without distortion. A map can keep area or shape accurate, but never both. So no single projection works for the whole world.
+
+**What MEEP does:** As you pan and zoom, MEEP switches to the best projection for what you're looking at. It has two modes:
+
+- **Rules-based:** picks a projection based on zoom level and region.
+- **Measurement-based:** scores each projection's distortion of the property you care about (shape or area) and picks the one with the lowest score.
+
+**Supported projections (13):**
+
+| Shape (conformal / compromise) | Area (equal-area) |
+| --- | --- |
+| Robinson | Equal Earth |
+| Miller cylindrical | Mollweide |
+| Mercator | Lambert cylindrical |
+| Lambert conformal conic | Albers conic |
+| Polar stereographic | Polar Lambert azimuthal |
+| Stereographic | Local Lambert azimuthal |
+| Transverse Mercator | |
+
+**Try it out:** http://skuiry.github.io/CSE-216-MEEP
