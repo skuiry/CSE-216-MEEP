@@ -1,6 +1,6 @@
 # MEEP in the browser
 
-A browser version of the adaptive projection map. It uses the same selection rules as `adaptive_projection_map_live_v3.py`, but D3 reprojects the map every frame (typically 4–10 ms), so panning and projection switches are smooth. Coastlines get more detailed as you zoom in, and you can search for any city of 15,000+ people or any country. The Python prototypes in the repo root are unchanged.
+A browser version of the adaptive projection map. It started from the selection rules in `adaptive_projection_map_live_v3.py` and now uses its own rules (see [The rules](#the-rules)). D3 reprojects the map every frame (typically 4–10 ms), so panning and projection switches are smooth. Coastlines get more detailed as you zoom in, and you can search for any city of 15,000+ people or any country. The Python prototypes in the repo root are unchanged.
 
 ## Run it
 
@@ -16,10 +16,10 @@ Other commands:
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the tests, including the check that the JS rules match the Python ones |
+| `npm test` | Runs the tests |
 | `npm run build` | Builds the static site into `dist/` (any static host can serve it, e.g. GitHub Pages) |
 | `npm run preview` | Serves the built `dist/` locally |
-| `npm run fixtures` | Regenerates `tests/fixtures/python_rules.json` from the Python v3 file (needs only `python3`, not cartopy) |
+| `npm run fixtures` | Regenerates `tests/fixtures/python_rules.json`, the Python v3 rules, from the Python file (needs only `python3`, not cartopy). No test uses it since the web rules changed |
 | `npm run evaluate` | Scores every selection strategy over 320 views and prints a report (`-- --out EVALUATION.md` saves it) |
 | `npm run build:tiles` | Rebuilds the map tiles in `public/data/tiles/` from world-atlas (about 10 s) |
 | `npm run build:cities -- <folder>` | Rebuilds `public/data/cities.json` from GeoNames files downloaded into `<folder>` (see below) |
@@ -28,6 +28,28 @@ Other commands:
 
 **Controls:** drag to pan, scroll or double-click to zoom (shift + double-click zooms out), `+`/`-` and the arrow keys, the preset city list, the search box, and Shape/Area. The search box takes a city, a country, or `lat, lon`, and suggests matches as you type. The URL keeps the current view, so you can bookmark or share a link to it. The ⓘ button in the bottom bar explains each control.
 
+## The rules
+
+MEEP looks at two things: the latitude of the map centre, and how much of the globe the view shows. Zoom 1× shows 7,000 km across the view's width, and the zoom runs from 0.15× to 12×.
+
+| Band | Latitude of the map centre |
+|---|---|
+| Tropic | below 15° |
+| Mid-latitude | 15° up to 70° |
+| Polar | 70° and up |
+
+| Zoom level | Share of the globe's circumference across the view | Zoom | Band | Shape priority | Area priority |
+|---|---|---|---|---|---|
+| World | 2/3 or more | 0.26× or less | any | Robinson (compromise) | Equal Earth |
+| Hemisphere | 1/6 to 2/3 | 0.26× to 1.05× | any | Stereographic | Lambert azimuthal equal-area |
+| Continent or smaller | less than 1/6 | above 1.05× | Tropic | Mercator | Lambert cylindrical equal-area |
+| Continent or smaller | less than 1/6 | above 1.05× | Mid | Lambert conformal conic | Albers equal-area conic |
+| Continent or smaller | less than 1/6 | above 1.05× | Polar | Polar stereographic | Polar Lambert azimuthal equal-area |
+
+- **Centring:** the world projections are centred on the view's meridian. The hemisphere projections touch the globe at the map centre itself. The conics' two standard parallels are the centre latitude ± 8°, with the centre kept within 15°–70°.
+- **Hysteresis:** so the map doesn't flicker at a boundary, each threshold has two switch points. At the default margins (1×) these are ±3° of latitude and about ±10% of zoom. For example, mid → polar happens at 73° and polar → mid at 67°. Each mode scales the margins (below).
+- In the code, the levels are named `world`, `overview` (hemisphere) and `regional` (continent or smaller), and the bands `tropic`, `mid` and `polar` (`src/engine/rules.js`).
+
 ## Two modes
 
 Switch with **Use / Learn** at the top. The **About** tab next to them explains the rules, what each projection is good for, and how distortion is measured. Its thresholds, weights and example numbers are read from the engine code, so they always match the map (`src/ui/about.js`). Both run the same engine with different settings in `src/modes.js`.
@@ -35,7 +57,7 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 | | Use | Learn |
 |---|---|---|
 | Purpose | A clean, practical map | A teaching tool that shows distortion and explains each switch |
-| Hysteresis | 1.5× the Python margins (switches rarely) | 0.5× (switches near the nominal thresholds) |
+| Hysteresis | 1.5× the default margins (switches rarely) | 0.5× (switches near the nominal thresholds) |
 | Projection change | Quick 220 ms morph | Slow 900 ms morph, plus a note saying why it switched |
 | Distortion circles | Off | On (`t` toggles) |
 | Side panel | None | Why this projection, threshold bars, next switches, measured distortion, lock |
@@ -45,15 +67,15 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 - **Why it switches:** where the centre sits on the latitude and zoom bars, the switch points that apply from here, and what the next switch in each direction would be. Some thresholds don't change the projection at the current scale, and those are marked "no change at this scale".
 - **Distortion:** the area factor (×1 = true area) and the largest angle error (0° = true shapes), at the map centre and under the cursor. Both are measured numerically from the projection (`src/engine/distortion.js`). Values with clearly visible distortion are highlighted.
 - **Distortion circles:** identical circles on the ground (Tissot's indicatrices). A stretched circle means shapes are distorted there; a bigger or smaller one means areas are. The grid spacing adapts to the zoom.
-- **How all 13 score in this view:** a leaderboard of measured distortion for every projection, with the current one and the rules' pick marked, plus how the rules' pick compares to the best.
-- **Lock a projection:** fix any of the 13 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
+- **How all 10 score in this view:** a leaderboard of measured distortion for every projection, with the current one and the rules' pick marked, plus how the rules' pick compares to the best.
+- **Lock a projection:** fix any of the 10 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
 
 ## Choosing by rules or by measurement
 
 **Choose by** (bottom bar, both modes) switches between two selectors:
 
-- **Rules** (default): the band and zoom thresholds from the Python prototype.
-- **Measured:** score all 13 projections over what's on screen and use the one with the least distortion (`src/engine/scoring.js`).
+- **Rules** (default): the band and zoom thresholds in [The rules](#the-rules).
+- **Measured:** score all 10 projections over what's on screen and use the one with the least distortion (`src/engine/scoring.js`).
 
 How a view is scored:
 1. Take an 8×5 grid of ground points covering the viewport. The same points are used for every candidate.
@@ -65,17 +87,18 @@ The measured selector only switches when another projection is clearly better: 1
 
 ### Evaluation (`npm run evaluate`, full report in [EVALUATION.md](EVALUATION.md))
 
-This is the proposal's research question (iv): does adaptive selection measurably reduce distortion compared with a single fixed projection? Mean score over 320 views (lower is better):
+This is the proposal's research question (iv): does adaptive selection measurably reduce distortion compared with a single fixed projection? The test views are 32 cities at 5 zooms (0.2×, 0.5×, 1.5×, 3×, 6×) for each priority. Mean score over the 320 views (lower is better):
 
 | Strategy | Preserve shape | Preserve area |
 |---|---:|---:|
-| MEEP measured | **0.011** | **0.011** |
-| MEEP rules | 0.115 | 0.058 |
-| Best truly fixed projection (one map, central meridian 0°) | 0.088 (Mercator) | 0.212 (Mollweide) |
+| MEEP measured | **0.039** | **0.041** |
+| MEEP rules | 0.087 | 0.045 |
+| Best truly fixed projection (one map, central meridian 0°) | 0.094 (Mercator) | 0.209 (Equal Earth) |
 
-- **Measured beats every fixed projection** by about 8× (shape) and 19× (area).
-- **Rules beat fixed projections for area,** but not for shape.
-- **The rules lose at world and continental zoom.** The minimum zoom (0.5×) still only shows about 14,000 × 8,300 km. The world projections the rules pick there (Robinson, Equal Earth, Miller, Mollweide) are built for the whole globe, and over a view that size a conic or view-centred azimuthal distorts far less. At regional and local zoom, the rules are close to the measured best.
+- **Measured beats every fixed projection** by about 2.4× (shape) and 5× (area).
+- **Rules beat fixed projections for both priorities:** by about 4.6× for area, but only slightly for shape.
+- **For area, the rules are close to the measured best** at every zoom.
+- **For shape, the rules lose mainly at world zoom.** At 0.2× the view is about 35,000 km wide, and over that a Mercator re-centred on the view scores lower than Robinson. At hemisphere zoom and closer, the rules are close to the measured best.
 - **Caveat:** the score only measures distortion. It doesn't capture familiarity (people know what a Robinson world map looks like) or how the map's outline looks.
 
 ## Map detail, search and labels
@@ -135,8 +158,8 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 
 | Path | Role |
 |---|---|
-| `src/engine/rules.js` | `band`, `zoomLevel`, `selectFamily` (hysteresis), ported from Python |
-| `src/engine/projections.js` | Family + live centre -> d3 projection. Names match the Python prototype |
+| `src/engine/rules.js` | `band`, `zoomLevel`, `selectFamily` (hysteresis): the rules table |
+| `src/engine/projections.js` | Family + live centre -> d3 projection, with the projection names |
 | `src/engine/view.js` | State + previous family -> view (handles locking) |
 | `src/engine/transition.js` | Morphs between projections (blends screen positions; the centre stays fixed; reverses cleanly) |
 | `src/engine/distortion.js` | Area factor and angle error at a point, from the projection's Jacobian |
@@ -154,8 +177,9 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 
 ### Differences from the Python prototype
 
-- **No quantization or projection cache.** Python rounds the centre longitude to 15° (and latitude to 10° for conics) so cached axes can be reused. Here the projection is re-centred on the exact view centre every frame, and the conic's standard parallels follow the centre latitude (±8°). Only the band and zoom hysteresis remain. At factor 1 it matches Python exactly (tested); each mode scales the margins.
-- **Jumps land on the right projection.** Python's rules move at most one band and one zoom level per update. That is fine for a drag, but a search or link that jumps from zoom 0.5 to 5 would stop at continental scale. Here the step repeats until the choice is stable. A single step still matches Python exactly (tested).
+- **Different rules.** The bands, zoom levels and hemisphere projections follow [The rules](#the-rules), not the v3 file. The v3 rules used bands at 25° and 62°, four zoom levels (world, overview, regional, local), and Miller, Mollweide and Transverse Mercator, which the web version no longer uses.
+- **No quantization or projection cache.** Python rounds the centre longitude to 15° (and latitude to 10° for conics) so cached axes can be reused. Here the projection is re-centred on the exact view centre every frame, and the conic's standard parallels follow the centre latitude (±8°). Only the band and zoom hysteresis remain; each mode scales the margins.
+- **Jumps land on the right projection.** Python's rules move at most one band and one zoom level per update. That is fine for a drag, but a search or link that jumps from zoom 0.2 to 5 would stop at hemisphere scale. Here the step repeats until the choice is stable.
 - **Panning rotates the globe** instead of shifting axis limits, so the map can't slide off the edge of the projection.
 - **Same scale in every projection.** At a given zoom, one degree is about the same size on screen whichever projection is chosen, so a switch doesn't jump in scale. (d3's stereographic projection is drawn at half scale at its centre, unlike every other d3 projection, so MEEP wraps it with the missing factor of 2.)
 - **Coordinate search accepts decimals** (`32.7, -117.2`). The pattern in v3 has stray `**` characters that make coordinate searches fail.

@@ -70,12 +70,12 @@ describe('scoreCandidates', () => {
     expect(keyOf(polar, 'shape/polar').score * 5).toBeLessThan(keyOf(polar, 'shape/tropic').score);
     // Zoomed in, the view-centred azimuthal is essentially distortion-free.
     const local = scoreCandidates(view(20, 80, 8, 'area'), W, H);
-    expect(keyOf(local, 'area/local/azimuthal').score).toBeLessThan(MIN_VISIBLE_GAIN);
+    expect(keyOf(local, 'area/overview').score).toBeLessThan(MIN_VISIBLE_GAIN);
   });
 
   it('returns every candidate, best first', () => {
     const scores = scoreCandidates(view(-33.9, 151.2, 0.8), W, H);
-    expect(scores).toHaveLength(13);
+    expect(scores).toHaveLength(10);
     for (let i = 1; i < scores.length; i++) expect(scores[i].score).toBeGreaterThanOrEqual(scores[i - 1].score);
   });
 });
@@ -117,7 +117,7 @@ describe('measured view', () => {
     const rules = computeView({ ...s, selector: 'rules' }, null, W, H);
     expect(rules.source).toBe('rules');
     expect(rules.scores).toBeNull();
-    expect(computeView({ ...s, selector: 'rules' }, null, W, H, { withScores: true }).scores).toHaveLength(13);
+    expect(computeView({ ...s, selector: 'rules' }, null, W, H, { withScores: true }).scores).toHaveLength(10);
   });
 
   it('a lock still wins over the measured selector', () => {
@@ -132,7 +132,7 @@ describe('measured explanations', () => {
 
   it('describe the pick and what distortion remains', () => {
     const text = measuredText(scores[0], scores.length);
-    expect(text).toMatch(/^Measured: of all 13 projections/);
+    expect(text).toMatch(/^Measured: of all 10 projections/);
     expect(text).toMatch(/Angles are true|Areas are true|Angles are off/);
   });
 

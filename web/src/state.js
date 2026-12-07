@@ -3,7 +3,7 @@
 
 import { MODES } from './modes.js';
 
-export const ZOOM_MIN = 0.5;
+export const ZOOM_MIN = 0.15;
 export const ZOOM_MAX = 12;
 
 export const DEFAULT_STATE = {

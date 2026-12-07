@@ -5,7 +5,7 @@
 // zoom levels, for both priorities. Strategies:
 //   - MEEP rules      the band/zoom rules (rules.js), as the map uses them
 //   - MEEP measured   the lowest-scoring projection for each view (scoring.js)
-//   - each of the 13 projections, fixed for every view
+//   - each catalog projection, fixed for every view
 //
 //   node scripts/evaluate.js              (or: npm run evaluate)
 //   node scripts/evaluate.js --out FILE   also write the report to FILE
@@ -18,7 +18,7 @@ import { familyKey, sampleGround, scoreCandidates, scoreProjection } from '../sr
 
 const W = 1280;
 const H = 760;
-const ZOOMS = [0.55, 0.8, 1.5, 3, 6]; // one per scale level, plus a second regional one
+const ZOOMS = [0.2, 0.5, 1.5, 3, 6]; // world, hemisphere, then three continent-or-smaller zooms
 const PRIORITIES = ['shape', 'area'];
 
 const views = [];
@@ -35,7 +35,6 @@ const FIXED = [
   ['Mercator, fixed at 0°', 'shape/tropic'],
   ['Robinson, fixed at 0°', 'shape/world'],
   ['Equal Earth, fixed at 0°', 'area/world'],
-  ['Mollweide, fixed at 0°', 'area/overview'],
 ];
 
 function fixedProjection(key, v) {

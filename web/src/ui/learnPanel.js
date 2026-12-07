@@ -1,7 +1,7 @@
 // Learn-mode side panel: why this projection, where the switch points are,
 // measured distortion, and a projection lock. Also shows the switch toast.
 
-import { BASE, band, selectFamily, switchPoints, zoomLevel } from '../engine/rules.js';
+import { BASE, LEVEL_NAMES, band, selectFamily, switchPoints, zoomLevel } from '../engine/rules.js';
 import { CATALOG } from '../engine/projections.js';
 import { lockedText, measuredText, nextSwitches, rulesComparison, whyText } from '../engine/explain.js';
 import { MIN_VISIBLE_GAIN, familyKey } from '../engine/scoring.js';
@@ -86,7 +86,7 @@ export function createLearnPanel(root, { store }) {
       const level = byRules ? family.level : zoomLevel(state.zoom);
       const ns = state.lat < 0 ? 'S' : 'N';
       el.latLabel.textContent = `${region} band · ${Math.abs(state.lat).toFixed(1)}°${ns}`;
-      el.zoomLabel.textContent = `${level} scale · zoom ${state.zoom.toFixed(2)}×`;
+      el.zoomLabel.textContent = `${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×`;
       el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, !byRules);
       el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, !byRules);
 
@@ -243,8 +243,7 @@ function zoomBarSvg(level, zoom, hysteresis, locked) {
   const segments = [
     ['world', ZOOM_MIN, b.overview],
     ['overview', b.overview, b.regional],
-    ['regional', b.regional, b.local],
-    ['local', b.local, ZOOM_MAX],
+    ['regional', b.regional, ZOOM_MAX],
   ];
   const fmt = (v) => `${Number(v.toFixed(2))}×`;
   const ticks = locked
@@ -252,8 +251,7 @@ function zoomBarSvg(level, zoom, hysteresis, locked) {
     : {
         world: [[Z.worldToOverview, fmt(Z.worldToOverview)]],
         overview: [[Z.overviewToWorld, fmt(Z.overviewToWorld)], [Z.overviewToRegional, fmt(Z.overviewToRegional)]],
-        regional: [[Z.regionalToOverview, fmt(Z.regionalToOverview)], [Z.regionalToLocal, fmt(Z.regionalToLocal)]],
-        local: [[Z.localToRegional, fmt(Z.localToRegional)]],
+        regional: [[Z.regionalToOverview, fmt(Z.regionalToOverview)]],
       }[level];
   return svg(segmentsSvg(segments, x, level) + ticksSvg(ticks, x) + markerSvg(x(zoom)));
 }

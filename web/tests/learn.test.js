@@ -22,27 +22,24 @@ const H = 640;
 const fam = (priority, region, level, south = false) => ({ priority, region, level, south });
 
 describe('hysteresis factor', () => {
-  it('1 reproduces the Python switch points exactly', () => {
+  it('1 gives the default switch points', () => {
     expect(switchPoints(1)).toEqual({
-      lat: { tropicToMid: 28, midToTropic: 22, midToPolar: 65, polarToMid: 59 },
-      zoom: {
-        worldToOverview: 0.7, overviewToWorld: 0.56, overviewToRegional: 0.98,
-        regionalToOverview: 0.82, regionalToLocal: 4.45, localToRegional: 3.55,
-      },
+      lat: { tropicToMid: 18, midToTropic: 12, midToPolar: 73, polarToMid: 67 },
+      zoom: { worldToOverview: 0.29, overviewToWorld: 0.23, overviewToRegional: 1.16, regionalToOverview: 0.94 },
     });
   });
 
   it('0 switches at the nominal thresholds; 0.5 halfway', () => {
-    expect(switchPoints(0).lat.tropicToMid).toBe(25);
-    expect(switchPoints(0).zoom.regionalToLocal).toBe(4);
-    expect(switchPoints(0.5).lat.tropicToMid).toBe(26.5);
-    expect(switchPoints(0.5).lat.midToTropic).toBe(23.5);
+    expect(switchPoints(0).lat.tropicToMid).toBe(15);
+    expect(switchPoints(0).zoom.overviewToRegional).toBe(1.05);
+    expect(switchPoints(0.5).lat.tropicToMid).toBe(16.5);
+    expect(switchPoints(0.5).lat.midToTropic).toBe(13.5);
   });
 
   it('changes where the selector switches', () => {
     const tropic = fam('shape', 'tropic', 'regional');
-    expect(selectFamily('shape', 27, 2, tropic, 1).region).toBe('tropic'); // Python: needs 28
-    expect(selectFamily('shape', 27, 2, tropic, 0.5).region).toBe('mid'); // Learn: 26.5
+    expect(selectFamily('shape', 17, 2, tropic, 1).region).toBe('tropic'); // default: needs 18
+    expect(selectFamily('shape', 17, 2, tropic, 0.5).region).toBe('mid'); // Learn: 16.5
   });
 
   it('every mode defines the settings the app reads', () => {
@@ -161,11 +158,11 @@ describe('transition', () => {
 describe('explanations', () => {
   it('names the threshold that caused a switch', () => {
     const h = 0.5;
-    expect(switchReason(fam('shape', 'tropic', 'regional'), fam('shape', 'mid', 'regional'), 27, 2, h)).toBe(
-      'Crossed 26.5°N into the mid-latitude band', // same value the panel's tick shows
+    expect(switchReason(fam('shape', 'tropic', 'regional'), fam('shape', 'mid', 'regional'), 17, 2, h)).toBe(
+      'Crossed 16.5°N into the mid-latitude band', // same value the panel's tick shows
     );
-    expect(switchReason(fam('shape', 'mid', 'regional'), fam('shape', 'mid', 'local'), 40, 5, 1)).toBe(
-      'Zoomed in past 4.45× into local scale',
+    expect(switchReason(fam('shape', 'mid', 'overview'), fam('shape', 'mid', 'regional'), 40, 1.2, 1)).toBe(
+      'Zoomed in past 1.16× into continent scale',
     );
     expect(switchReason(fam('shape', 'mid', 'regional'), fam('area', 'mid', 'regional'), 40, 2, 1)).toBe(
       'Priority changed to preserve area',
@@ -174,14 +171,14 @@ describe('explanations', () => {
 
   it('lists the next switches, flagging ones that keep the same projection', () => {
     const world = nextSwitches(fam('shape', 'tropic', 'world'), 1);
-    expect(world).toContainEqual({ action: 'Pan poleward past 28°', result: 'Robinson (compromise)', changes: false });
-    expect(world).toContainEqual({ action: 'Zoom in past 0.7×', result: 'Miller cylindrical (compromise)', changes: true });
+    expect(world).toContainEqual({ action: 'Pan poleward past 18°', result: 'Robinson (compromise)', changes: false });
+    expect(world).toContainEqual({ action: 'Zoom in past 0.29×', result: 'Stereographic (conformal)', changes: true });
     const mid = nextSwitches(fam('area', 'mid', 'regional'), 1).map((s) => s.action);
-    expect(mid).toEqual(['Pan equatorward below 22°', 'Pan poleward past 65°', 'Zoom out below 0.82×', 'Zoom in past 4.45×']);
+    expect(mid).toEqual(['Pan equatorward below 12°', 'Pan poleward past 73°', 'Zoom out below 0.94×']);
   });
 
   it('explains a locked projection by where MEEP would normally use it', () => {
-    expect(lockedText(fam('shape', 'tropic', 'regional'), 'Mercator')).toContain('Mercator for regional views near the equator');
+    expect(lockedText(fam('shape', 'tropic', 'regional'), 'Mercator')).toContain('Mercator for continent-sized and closer views near the equator');
     for (const { family } of CATALOG) expect(designedFor(family)).toBeTruthy();
   });
 
@@ -193,10 +190,10 @@ describe('explanations', () => {
 });
 
 describe('lock and catalog', () => {
-  it('lists all 13 projections once', () => {
-    expect(CATALOG).toHaveLength(13);
-    expect(new Set(CATALOG.map((e) => e.name)).size).toBe(13);
-    expect(new Set(CATALOG.map((e) => e.key)).size).toBe(13);
+  it('lists all 10 projections once', () => {
+    expect(CATALOG).toHaveLength(10);
+    expect(new Set(CATALOG.map((e) => e.name)).size).toBe(10);
+    expect(new Set(CATALOG.map((e) => e.key)).size).toBe(10);
   });
 
   it('a locked projection ignores latitude and zoom; polar follows the hemisphere', () => {

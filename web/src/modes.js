@@ -5,7 +5,7 @@ export const MODES = {
   // A clean, practical map: projection switches are quiet and rare.
   use: {
     label: 'Use',
-    hysteresis: 1.5, // wider than the Python prototype (1) so the map rarely switches under you
+    hysteresis: 1.5, // 1.5x the default margins, so the map rarely switches under you
     transitionMs: 220, // quick morph, just enough to avoid a jarring jump
     scoreMargin: 0.15, // measured selector: switch only for a 15% lower distortion score
     layers: { graticule: true, borders: true, tissot: false, labels: true },

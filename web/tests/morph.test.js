@@ -22,10 +22,10 @@ for (const priority of ['shape', 'area']) {
     [`${priority} tropic->mid`, { lat: 26.6, lon: -20 }, 2, ['tropic', 'regional'], ['mid', 'regional']],
     [`${priority} mid->polar (N)`, { lat: 63.6, lon: 30 }, 2, ['mid', 'regional'], ['polar', 'regional']],
     [`${priority} mid->polar (S)`, { lat: -63.6, lon: 150 }, 1.5, ['mid', 'regional'], ['polar', 'regional']],
-    [`${priority} regional->local`, { lat: 40, lon: -100 }, 4.3, ['mid', 'regional'], ['mid', 'local']],
-    [`${priority} overview->regional`, { lat: 10, lon: 100 }, 0.95, ['tropic', 'overview'], ['tropic', 'regional']],
-    [`${priority} world->overview`, { lat: 20, lon: 0 }, 0.66, ['tropic', 'world'], ['tropic', 'overview']],
-    [`${priority} polar local`, { lat: 75, lon: -40 }, 4.3, ['polar', 'regional'], ['polar', 'local']],
+    [`${priority} overview->regional (mid)`, { lat: 40, lon: -100 }, 1.1, ['mid', 'overview'], ['mid', 'regional']],
+    [`${priority} overview->regional (tropic)`, { lat: 10, lon: 100 }, 1.1, ['tropic', 'overview'], ['tropic', 'regional']],
+    [`${priority} world->overview`, { lat: 20, lon: 0 }, 0.27, ['tropic', 'world'], ['tropic', 'overview']],
+    [`${priority} overview->regional (polar)`, { lat: 75, lon: -40 }, 1.1, ['polar', 'overview'], ['polar', 'regional']],
   );
 }
 

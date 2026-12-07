@@ -1,35 +1,40 @@
-// Projection-family selection rules, ported from adaptive_projection_map_live_v3.py
-// (band, zoom_level, proj_key, adaptive_key).
+// Projection-family selection rules.
 //
 // A "family" is which projection to use: { priority, region, level, south }.
-// Unlike the Python key, it has no quantized centre longitude/latitude. The
-// browser re-centres the projection on the live map centre every frame, so
-// those parameters no longer need to be cached or rounded (see projections.js).
+// The browser re-centres the projection on the live map centre every frame, so
+// the family carries no centre longitude/latitude (see projections.js).
 //
-// Tested against the Python originals: tests/rules.test.js.
+// Levels (internal key -> name shown to the user), by share of the globe's
+// circumference across the view's width (zoom 1 = 7,000 km across):
+//   world     -> World                 >= 2/3   (zoom <= 0.26)
+//   overview  -> Hemisphere            1/6-2/3  (zoom 0.26-1.05)
+//   regional  -> Continent or smaller  < 1/6    (zoom > 1.05)
+//
+// Bands (latitude of the map centre): tropic < 15°, mid 15°-70°, polar >= 70°.
 
 /** Nominal thresholds: where each band / scale starts with no hysteresis. */
 export const BASE = {
-  lat: { mid: 25, polar: 62 }, // |latitude| in degrees
-  zoom: { overview: 0.62, regional: 0.9, local: 4.0 },
+  lat: { mid: 15, polar: 70 }, // |latitude| in degrees
+  zoom: { overview: 0.26, regional: 1.05 },
 };
 
-// Switch points of the Python prototype (hysteresis = 1). Each is the nominal
-// threshold plus a margin; the margin scales with the `hysteresis` argument.
-const PYTHON_SWITCH = {
-  lat: { tropicToMid: 28, midToTropic: 22, midToPolar: 65, polarToMid: 59 },
+/** Names shown to the user for each internal level key. */
+export const LEVEL_NAMES = { world: 'world', overview: 'hemisphere', regional: 'continent' };
+
+// Switch points at hysteresis = 1: each nominal threshold plus a margin of 3°
+// of latitude or about 10% of zoom. The margin scales with `hysteresis`.
+const SWITCH = {
+  lat: { tropicToMid: 18, midToTropic: 12, midToPolar: 73, polarToMid: 67 },
   zoom: {
-    worldToOverview: 0.7, overviewToWorld: 0.56,
-    overviewToRegional: 0.98, regionalToOverview: 0.82,
-    regionalToLocal: 4.45, localToRegional: 3.55,
+    worldToOverview: 0.29, overviewToWorld: 0.23,
+    overviewToRegional: 1.16, regionalToOverview: 0.94,
   },
 };
 const NOMINAL = {
-  lat: { tropicToMid: 25, midToTropic: 25, midToPolar: 62, polarToMid: 62 },
+  lat: { tropicToMid: 15, midToTropic: 15, midToPolar: 70, polarToMid: 70 },
   zoom: {
-    worldToOverview: 0.62, overviewToWorld: 0.62,
-    overviewToRegional: 0.9, regionalToOverview: 0.9,
-    regionalToLocal: 4.0, localToRegional: 4.0,
+    worldToOverview: 0.26, overviewToWorld: 0.26,
+    overviewToRegional: 1.05, regionalToOverview: 1.05,
   },
 };
 
@@ -37,14 +42,14 @@ const round9 = (x) => Math.round(x * 1e9) / 1e9;
 const cache = new Map();
 
 /**
- * Switch points for a hysteresis factor: 1 = Python prototype, 0 = switch
+ * Switch points for a hysteresis factor: 1 = the default margins, 0 = switch
  * exactly at the nominal thresholds, >1 = stickier.
  */
 export function switchPoints(hysteresis = 1) {
   if (!cache.has(hysteresis)) {
     const scale = (group) =>
       Object.fromEntries(
-        Object.entries(PYTHON_SWITCH[group]).map(([k, v]) => [
+        Object.entries(SWITCH[group]).map(([k, v]) => [
           k,
           round9(NOMINAL[group][k] + (v - NOMINAL[group][k]) * hysteresis),
         ]),
@@ -64,7 +69,6 @@ export function band(lat) {
 export function zoomLevel(zoom) {
   if (zoom <= BASE.zoom.overview) return 'world';
   if (zoom <= BASE.zoom.regional) return 'overview';
-  if (zoom >= BASE.zoom.local) return 'local';
   return 'regional';
 }
 
@@ -80,13 +84,12 @@ function freshFamily(priority, lat, zoom) {
  * @param {number} lat   viewport-centre latitude in degrees
  * @param {number} zoom  1 = ~7000 km across the viewport
  * @param {object|null} prev  family returned by the previous call, if any
- * @param {number} hysteresis  margin factor (1 = Python prototype)
+ * @param {number} hysteresis  margin factor (1 = default margins)
  *
- * Each step moves at most one band and one zoom level, as in Python. A jump
- * (search, a link) can cross several thresholds at once, so the step repeats
- * until the family stops changing: zooming from 0.5x straight to 5x ends at
- * local scale, not one level up at continental scale. A single step, which is
- * all a drag or a scroll ever needs, gives exactly the Python result.
+ * Each step moves at most one band and one zoom level. A jump (search, a link)
+ * can cross several thresholds at once, so the step repeats until the family
+ * stops changing: zooming from world scale straight to 5x ends at continent
+ * scale, not one level up at hemisphere scale.
  */
 export function selectFamily(priority, lat, zoom, prev = null, hysteresis = 1) {
   if (!prev || prev.priority !== priority) return freshFamily(priority, lat, zoom);
@@ -103,19 +106,18 @@ export function selectFamily(priority, lat, zoom, prev = null, hysteresis = 1) {
 function step(priority, lat, zoom, prev, hysteresis) {
   const { lat: L, zoom: Z } = switchPoints(hysteresis);
 
-  const a = Math.abs(lat);
-  let region;
-  if (prev.region === 'tropic') region = a >= L.tropicToMid ? 'mid' : 'tropic';
-  else if (prev.region === 'mid') region = a < L.midToTropic ? 'tropic' : a >= L.midToPolar ? 'polar' : 'mid';
-  else region = a < L.polarToMid ? 'mid' : 'polar';
-
   let level;
   if (prev.level === 'world') level = zoom > Z.worldToOverview ? 'overview' : 'world';
   else if (prev.level === 'overview')
     level = zoom < Z.overviewToWorld ? 'world' : zoom > Z.overviewToRegional ? 'regional' : 'overview';
-  else if (prev.level === 'regional')
-    level = zoom < Z.regionalToOverview ? 'overview' : zoom > Z.regionalToLocal ? 'local' : 'regional';
-  else level = zoom < Z.localToRegional ? 'regional' : 'local';
+  else level = zoom < Z.regionalToOverview ? 'overview' : 'regional';
+
+  const a = Math.abs(lat);
+  let region;
+  if (prev.region === 'tropic') region = a >= L.tropicToMid ? 'mid' : 'tropic';
+  else if (prev.region === 'mid')
+    region = a < L.midToTropic ? 'tropic' : a >= L.midToPolar ? 'polar' : 'mid';
+  else region = a < L.polarToMid ? 'mid' : 'polar';
 
   return { priority, region, level, south: lat < 0 };
 }

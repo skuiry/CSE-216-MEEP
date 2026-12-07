@@ -10,13 +10,13 @@ const H = 640;
 // Every family the rules can produce, with a centre that belongs to it.
 const CASES = [];
 for (const priority of ['shape', 'area']) {
-  for (const level of ['world', 'overview', 'regional', 'local']) {
+  for (const level of ['world', 'overview', 'regional']) {
     for (const [region, lat] of [['tropic', 5], ['tropic', -12], ['mid', 45], ['mid', -38], ['polar', 75], ['polar', -80]]) {
       CASES.push({ family: { priority, region, level, south: lat < 0 }, center: { lat, lon: 137.5 } });
     }
   }
 }
-const ZOOM = { world: 0.55, overview: 0.8, regional: 2, local: 6 };
+const ZOOM = { world: 0.2, overview: 0.6, regional: 2 };
 
 describe('buildProjection', () => {
   it.each(CASES)('$family.priority/$family.region/$family.level at lat $center.lat', ({ family, center }) => {
@@ -57,7 +57,7 @@ describe('buildProjection', () => {
 });
 
 describe('describe', () => {
-  it('names match the Python prototype', () => {
+  it('names follow the rules table', () => {
     const name = (priority, region, level, south = false) => describeFamily({ priority, region, level, south }).name;
     expect(name('shape', 'tropic', 'regional')).toBe('Mercator (conformal)');
     expect(name('area', 'tropic', 'regional')).toBe('Lambert cylindrical (equal-area)');
@@ -66,9 +66,9 @@ describe('describe', () => {
     expect(name('shape', 'polar', 'regional')).toBe('Polar stereographic (conformal)');
     expect(name('area', 'polar', 'regional', true)).toBe('Polar Lambert azimuthal (equal-area)');
     expect(name('shape', 'mid', 'world')).toBe('Robinson (compromise)');
-    expect(name('area', 'mid', 'overview')).toBe('Mollweide (equal-area)');
-    expect(name('shape', 'tropic', 'local')).toBe('Transverse Mercator (conformal)');
-    expect(name('shape', 'polar', 'local')).toBe('Stereographic (conformal)');
+    expect(name('area', 'mid', 'world')).toBe('Equal Earth (equal-area)');
+    expect(name('shape', 'polar', 'overview')).toBe('Stereographic (conformal)');
+    expect(name('area', 'tropic', 'overview')).toBe('Lambert azimuthal (equal-area)');
   });
 
   it('crossing the equator in the tropics is not a projection change', () => {
@@ -80,10 +80,10 @@ describe('describe', () => {
 
 describe('computeView', () => {
   it('applies hysteresis across calls', () => {
-    const s = { lat: 26, lon: 0, zoom: 2, priority: 'shape' };
-    const tropic = computeView({ ...s, lat: 20 }, null, W, H).family;
+    const s = { lat: 16, lon: 0, zoom: 2, priority: 'shape' };
+    const tropic = computeView({ ...s, lat: 10 }, null, W, H).family;
     expect(tropic.region).toBe('tropic');
-    // 26 deg would be "mid" from scratch, but stays tropic coming from the tropics (threshold 28).
+    // 16 deg would be "mid" from scratch, but stays tropic coming from the tropics (threshold 18).
     expect(computeView(s, tropic, W, H).family.region).toBe('tropic');
     expect(computeView(s, null, W, H).family.region).toBe('mid');
   });

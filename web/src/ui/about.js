@@ -27,9 +27,8 @@ const tag = (property) => `<span class="tag" data-kind="${property}">${property}
 
 const LEVELS = [
   ['world', 'World'],
-  ['overview', 'Continental'],
-  ['regional', 'Regional'],
-  ['local', 'Local'],
+  ['overview', 'Hemisphere'],
+  ['regional', 'Continent or smaller'],
 ];
 const BANDS = [
   ['tropic', 'Tropics'],
@@ -45,22 +44,22 @@ export const PROJECTION_NOTES = {
   'shape/world': {
     good: 'A familiar picture of the whole world. Shapes and sizes are both a little off everywhere, but nothing is badly wrong.',
     watch: 'Nothing is exactly true: it is neither conformal nor equal-area. The poles are drawn as lines.',
-    view: { lat: 20, lon: 0, zoom: 0.5 },
+    view: { lat: 20, lon: 0, zoom: 0.2 },
   },
   'area/world': {
     good: 'Comparing sizes across the whole world: Africa really is 14 times the size of Greenland here.',
     watch: 'Shapes shear toward the left and right edges and at high latitudes.',
-    view: { lat: 20, lon: 0, zoom: 0.5 },
+    view: { lat: 20, lon: 0, zoom: 0.2 },
   },
   'shape/overview': {
-    good: 'Continent-sized views at low and middle latitudes. It looks like Mercator but keeps the poles on the map.',
-    watch: 'A compromise: sizes still grow toward the poles (less than Mercator), and angles are not exactly true.',
-    view: { lat: 20, lon: 20, zoom: 0.75 },
+    good: 'Hemisphere-sized views anywhere on the globe. Shapes are true everywhere, and it is centred on the view, so the middle of the map is the most accurate part.',
+    watch: 'Sizes grow away from the centre: twice as wide (4 times the area) 90° from the centre.',
+    view: { lat: 20, lon: 20, zoom: 0.5 },
   },
   'area/overview': {
-    good: 'Showing how something is spread across a hemisphere or continent (population, climate, land cover) with true areas.',
-    watch: 'Shapes are squashed toward its oval edge.',
-    view: { lat: 20, lon: 20, zoom: 0.75 },
+    good: 'Showing how something is spread across a hemisphere (population, climate, land cover) with true areas.',
+    watch: 'Shapes shear more and more away from the centre, most at the edge of the hemisphere.',
+    view: { lat: 20, lon: 20, zoom: 0.5 },
   },
   'shape/tropic': {
     good: 'Regions near the equator. Shapes and directions are true, and close to the equator sizes are nearly true too.',
@@ -91,21 +90,6 @@ export const PROJECTION_NOTES = {
     good: 'Comparing areas around a pole, such as how far sea ice extends.',
     watch: 'Shapes shear more and more away from the pole.',
     view: { lat: -80, lon: 0, zoom: 1.5 },
-  },
-  'shape/local/tm': {
-    good: 'Close-ups near the equator. It is the basis of the UTM grid used for topographic maps.',
-    watch: 'Only accurate in a strip along its central meridian, which is the whole view at this zoom.',
-    view: { lat: 1.35, lon: 103.8, zoom: 6 },
-  },
-  'shape/local/azimuthal': {
-    good: 'Close-ups anywhere away from the equator. Shapes are true, and scale is within 1% for about 1,100 km around the centre.',
-    watch: 'Sizes grow slowly with distance from the centre, which barely matters at this zoom.',
-    view: { lat: 60.4, lon: 5.3, zoom: 6 },
-  },
-  'area/local/azimuthal': {
-    good: 'Close-ups where true area matters. Europe’s official statistics grid uses it.',
-    watch: 'Shapes shear slightly with distance from the centre.',
-    view: { lat: 37.8, lon: -122.4, zoom: 6 },
   },
 };
 
@@ -146,10 +130,9 @@ function bandsAndLevels() {
     <div>
       <h4>2. Zoom level</h4>
       <ul>
-        <li><strong>World:</strong> zoom ${zoomText(zoom.overview)} or less (${km(kmAcross(zoom.overview))} km or more across)</li>
-        <li><strong>Continental:</strong> up to ${zoomText(zoom.regional)} (${km(kmAcross(zoom.regional))} km)</li>
-        <li><strong>Regional:</strong> up to ${zoomText(zoom.local)} (${km(kmAcross(zoom.local))} km)</li>
-        <li><strong>Local:</strong> ${zoomText(zoom.local)} and closer</li>
+        <li><strong>World:</strong> zoom ${zoomText(zoom.overview)} or less (${km(kmAcross(zoom.overview))} km or more across, about 2/3 of the way around the globe)</li>
+        <li><strong>Hemisphere:</strong> up to ${zoomText(zoom.regional)} (${km(kmAcross(zoom.regional))} km, about 1/6 of the way around)</li>
+        <li><strong>Continent or smaller:</strong> closer than ${zoomText(zoom.regional)}</li>
       </ul>
     </div>
   </div>
@@ -158,16 +141,15 @@ function bandsAndLevels() {
 
 function hysteresisTable() {
   const factors = [
-    ['Python prototype', 1],
+    ['Default margins (1×)', 1],
     [`Use mode (${MODES.use.hysteresis}×)`, MODES.use.hysteresis],
     [`Learn mode (${MODES.learn.hysteresis}×)`, MODES.learn.hysteresis],
   ];
   const rows = [
     ['Tropics ↔ mid-latitudes', BASE.lat.mid, 'tropicToMid', 'midToTropic', 'lat'],
     ['Mid-latitudes ↔ polar', BASE.lat.polar, 'midToPolar', 'polarToMid', 'lat'],
-    ['World ↔ continental', BASE.zoom.overview, 'worldToOverview', 'overviewToWorld', 'zoom'],
-    ['Continental ↔ regional', BASE.zoom.regional, 'overviewToRegional', 'regionalToOverview', 'zoom'],
-    ['Regional ↔ local', BASE.zoom.local, 'regionalToLocal', 'localToRegional', 'zoom'],
+    ['World ↔ hemisphere', BASE.zoom.overview, 'worldToOverview', 'overviewToWorld', 'zoom'],
+    ['Hemisphere ↔ continent', BASE.zoom.regional, 'overviewToRegional', 'regionalToOverview', 'zoom'],
   ];
   const fmt = (group, v) => (group === 'lat' ? deg(v) : zoomText(v));
   const body = rows
@@ -237,7 +219,7 @@ function modesTable() {
   return `<table class="about-table">
     <thead><tr><th></th><th scope="col">Use</th><th scope="col">Learn</th></tr></thead>
     <tbody>
-      ${row('Rule margins (hysteresis)', (m) => `${m.hysteresis}× the Python margins`)}
+      ${row('Rule margins (hysteresis)', (m) => `${m.hysteresis}× the default margins`)}
       ${row('Measured selector switches when', (m) => `the new projection scores ${Math.round(m.scoreMargin * 100)}% lower`)}
       ${row('Morph between projections', (m) => `${m.transitionMs} ms`)}
       ${row('Labels', (m) => yes(m.layers.labels))}
@@ -250,7 +232,7 @@ function modesTable() {
 const SECTIONS = [
   ['overview', 'What MEEP does'],
   ['rules', 'The rules'],
-  ['projections', 'The 13 projections'],
+  ['projections', `The ${CATALOG.length} projections`],
   ['distortion', 'Measuring distortion'],
   ['measured', 'Choosing by measurement'],
   ['modes', 'Use and Learn'],
@@ -293,17 +275,17 @@ export function aboutHtml() {
     ${rulesTable()}
     <h4>Why these choices</h4>
     <ul>
-      <li><strong>World and continental scale:</strong> the view spans so much of the globe that no projection fits it
-      well, so MEEP uses whole-world projections that spread the error out evenly.</li>
-      <li><strong>Regional scale:</strong> fit a simple surface to the band in view. A <em>cylinder</em> touches the globe
-      along the equator (tropics), a <em>cone</em> cuts it along two parallels (mid-latitudes), and a <em>plane</em> touches
-      it at the pole (polar). The cone’s two standard parallels follow the map centre: 8° either side of it, kept within
-      the mid-latitude band.</li>
-      <li><strong>Local scale:</strong> a plane touching the globe at the map centre. Near the equator, Shape uses
-      Transverse Mercator, a cylinder wrapped along the meridian through the centre.</li>
+      <li><strong>World scale:</strong> the view spans most of the globe, so no projection fits it well. MEEP uses
+      whole-world projections that spread the error out evenly.</li>
+      <li><strong>Hemisphere scale:</strong> a <em>plane</em> touching the globe at the map centre, whatever the
+      latitude. Distortion is smallest in the middle of the view and grows evenly in every direction.</li>
+      <li><strong>Continent scale and closer:</strong> fit a simple surface to the band in view. A <em>cylinder</em>
+      touches the globe along the equator (tropics), a <em>cone</em> cuts it along two parallels (mid-latitudes), and a
+      <em>plane</em> touches it at the pole (polar). The cone’s two standard parallels follow the map centre: 8° either
+      side of it, kept within the mid-latitude band.</li>
     </ul>
     <h4>Hysteresis: no flickering at a boundary</h4>
-    <p>If the map switched exactly at 25°, a centre sitting near 25° would flicker between two projections while you
+    <p>If the map switched exactly at ${deg(BASE.lat.mid)}, a centre sitting near ${deg(BASE.lat.mid)} would flicker between two projections while you
     pan. So each threshold has two switch points: going out, the map waits until you are a little past the threshold;
     coming back, it waits until you are a little past it the other way. Each mode scales them:</p>
     ${hysteresisTable()}
@@ -312,7 +294,7 @@ export function aboutHtml() {
   </section>
 
   <section id="about-projections">
-    <h2>The 13 projections</h2>
+    <h2>The ${CATALOG.length} projections</h2>
     <p>Each projection preserves one of three things. ${tag('conformal')} keeps angles and local shapes true.
     ${tag('equal-area')} keeps areas true. ${tag('compromise')} keeps neither exactly, but limits both errors.</p>
     <div class="proj-grid">${projectionCards()}</div>
@@ -320,7 +302,7 @@ export function aboutHtml() {
 
   <section id="about-distortion">
     <h2>Measuring distortion</h2>
-    <p>MEEP measures distortion numerically from each projection, the same way for all 13. The method is <em>Tissot’s indicatrix</em>: 
+    <p>MEEP measures distortion numerically from each projection, the same way for all ${CATALOG.length}. The method is <em>Tissot’s indicatrix</em>: 
     draw a tiny circle on the ground and see what shape it becomes on the map.</p>
     <ol class="steps">
       <li><strong>Step a tiny distance east and north.</strong> MEEP projects four points about 110 m east, west,
@@ -345,7 +327,7 @@ export function aboutHtml() {
 
   <section id="about-measured">
     <h2>Choosing by measurement</h2>
-    <p>With <strong>Choose by: Measured</strong>, MEEP ignores the rules and scores all 13 projections on the current
+    <p>With <strong>Choose by: Measured</strong>, MEEP ignores the rules and scores all ${CATALOG.length} projections on the current
     view, then uses the lowest score.</p>
     <ol class="steps">
       <li><strong>Sample the view.</strong> Take a grid of ${SAMPLE_GRID[0]} × ${SAMPLE_GRID[1]} = ${n} points spread over the
@@ -373,13 +355,7 @@ export function aboutHtml() {
       (Learn mode), <em>and</em> by at least ${MIN_VISIBLE_GAIN} in absolute terms, about a 0.3% error, so the gain is
       big enough to see.</li>
     </ol>
-    <p>Learn mode shows all 13 scores for the current view, whichever way MEEP is choosing.</p>
-    <h4>Do the rules help?</h4>
-    <p>Averaged over 320 test views (<code>npm run evaluate</code>, full report in <code>EVALUATION.md</code>), the
-    measured choice distorts the view about 8× less than the best single fixed projection when preserving shape, and
-    19× less when preserving area. The rules beat a fixed projection for area but not for shape. They lose mainly at
-    world and continental zoom, where a conic or view-centred projection fits the view better than a whole-world
-    map. The score only measures distortion. It doesn’t count how familiar a map looks.</p>
+    <p>Learn mode shows all ${CATALOG.length} scores for the current view, whichever way MEEP is choosing.</p>
   </section>
 
   <section id="about-modes">

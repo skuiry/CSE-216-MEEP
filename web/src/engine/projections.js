@@ -13,9 +13,9 @@ import {
   geoProjection,
   geoRotation,
   geoStereographicRaw,
-  geoTransverseMercator,
 } from 'd3-geo';
-import { geoCylindricalEqualArea, geoMiller, geoMollweide, geoRobinson } from 'd3-geo-projection';
+import { geoCylindricalEqualArea, geoRobinson } from 'd3-geo-projection';
+import { BASE } from './rules.js';
 
 // d3's stereographic is drawn at half scale at its centre: its formula leaves
 // out the usual factor 2, unlike every other d3 projection (all are true scale
@@ -48,12 +48,9 @@ export function describe(family) {
     name = shape ? 'Robinson (compromise)' : 'Equal Earth (equal-area)';
     id = `${priority}/world`;
   } else if (level === 'overview') {
-    name = shape ? 'Miller cylindrical (compromise)' : 'Mollweide (equal-area)';
+    // Hemisphere scale: a plane touching the globe at the map centre.
+    name = shape ? 'Stereographic (conformal)' : 'Lambert azimuthal (equal-area)';
     id = `${priority}/overview`;
-  } else if (level === 'local') {
-    if (shape) name = region === 'tropic' ? 'Transverse Mercator (conformal)' : 'Stereographic (conformal)';
-    else name = 'Local Lambert azimuthal (equal-area)';
-    id = `${priority}/local/${shape && region === 'tropic' ? 'tm' : 'azimuthal'}`;
   } else if (region === 'polar') {
     name = shape ? 'Polar stereographic (conformal)' : 'Polar Lambert azimuthal (equal-area)';
     id = `${priority}/polar/${south ? 'S' : 'N'}`;
@@ -83,9 +80,6 @@ export const CATALOG = [
   ['area', 'mid', 'regional'],
   ['shape', 'polar', 'regional'],
   ['area', 'polar', 'regional'],
-  ['shape', 'tropic', 'local'],
-  ['shape', 'mid', 'local'],
-  ['area', 'mid', 'local'],
 ].map(([priority, region, level]) => {
   const family = { priority, region, level, south: false };
   const { id, name } = describe(family);
@@ -101,7 +95,7 @@ export function catalogFamily(key, lat) {
 /** Standard parallels of the mid-latitude conics: the centre latitude +/- 8 deg. */
 export function standardParallels(lat) {
   const sign = lat < 0 ? -1 : 1;
-  const c = clamp(Math.abs(lat), 25, 62) * sign;
+  const c = clamp(Math.abs(lat), BASE.lat.mid, BASE.lat.polar) * sign;
   return [c - 8, c + 8];
 }
 
@@ -114,10 +108,7 @@ function baseProjection(family, { lat, lon }) {
   const onCentre = [-lon, -lat];
 
   if (level === 'world') return (shape ? geoRobinson() : geoEqualEarth()).rotate(meridian);
-  if (level === 'overview') return (shape ? geoMiller() : geoMollweide()).rotate(meridian);
-
-  if (level === 'local') {
-    if (shape && region === 'tropic') return geoTransverseMercator().rotate(onCentre);
+  if (level === 'overview') {
     if (shape) return geoStereographic().rotate(onCentre).clipAngle(150);
     return geoAzimuthalEqualArea().rotate(onCentre).clipAngle(179.9);
   }

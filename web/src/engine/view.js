@@ -9,7 +9,7 @@ import { scoreCandidates, selectMeasured } from './scoring.js';
  * `prevFamily` feeds the hysteresis. Callers decide whether to keep the
  * returned family (commit) or discard it (preview, e.g. zoom-about-cursor).
  *
- * options.hysteresis   margin factor for the rules (1 = Python prototype)
+ * options.hysteresis   margin factor for the rules (1 = default margins)
  * options.scoreMargin  how much better (fraction) a measured candidate must be to switch
  * options.lock         CATALOG key to force one projection, or null for automatic
  * options.withScores   score all candidates even when the rules choose (Learn panel)

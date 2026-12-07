@@ -1,7 +1,7 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
 import { CITY_NAMES, PLACES, closestCity } from '../data/search.js';
-import { band, zoomLevel } from '../engine/rules.js';
+import { LEVEL_NAMES, band, zoomLevel } from '../engine/rules.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);
@@ -77,7 +77,7 @@ export function createControls(root, { store, zoomBy }) {
     const byRules = view.source === 'rules';
     const region = byRules ? view.family.region : band(state.lat);
     const level = byRules ? view.family.level : zoomLevel(state.zoom);
-    status.context.textContent = `${region} band · ${level} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
+    status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
     const near = nearest ?? closestCity(state.lat, state.lon); // preset list until the city list loads
     status.near.textContent =
       near.km <= 150 ? `Near ${near.name}` : `Closest city: ${near.name} (${Math.round(near.km).toLocaleString()} km)`;
