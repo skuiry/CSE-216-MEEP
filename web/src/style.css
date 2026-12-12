@@ -540,3 +540,12 @@ body[data-page='about'] .bar.bottom { display: none; }
   .about-toc { position: static; }
   .two-col { grid-template-columns: 1fr; }
 }
+
+
+/* Learn-mode distortion heatmap controls */
+#lp-heatmap-options[hidden] { display: none; }
+.heatmap-tabs { display: flex; gap: 4px; margin: 8px 0; }
+.heatmap-tabs button { flex: 1; border: 1px solid #a9b8bc; border-radius: 5px; padding: 5px; background: #fff; color: #263a40; cursor: pointer; font: inherit; }
+.heatmap-tabs button[aria-pressed="true"] { background: #315c68; color: white; border-color: #315c68; }
+.heatmap-gradient { height: 12px; border-radius: 3px; border: 1px solid #a9b8bc; }
+.heatmap-ticks { display: flex; justify-content: space-between; font-size: 11px; margin-top: 3px; }

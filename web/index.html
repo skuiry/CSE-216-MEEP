@@ -63,6 +63,16 @@
             </table>
             <label class="check"><input id="lp-tissot" type="checkbox" checked /> Distortion circles <kbd>t</kbd></label>
             <p id="lp-tissot-note" class="muted small"></p>
+            <label class="check"><input id="lp-heatmap" type="checkbox" /> Show distortion heatmap</label>
+            <div id="lp-heatmap-options" hidden>
+              <div class="heatmap-tabs" role="group" aria-label="Heatmap distortion metric">
+                <button type="button" data-heatmap="area" aria-pressed="true">Area</button>
+                <button type="button" data-heatmap="angle" aria-pressed="false">Angular</button>
+              </div>
+              <div id="lp-heatmap-gradient" class="heatmap-gradient"></div>
+              <div id="lp-heatmap-ticks" class="heatmap-ticks"></div>
+              <p id="lp-heatmap-note" class="muted small"></p>
+            </div>
           </section>
 
           <section>

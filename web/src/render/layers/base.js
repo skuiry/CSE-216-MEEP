@@ -21,7 +21,7 @@ export const COLORS = {
  * view.geometryProjection  for land, coast and borders, which are already culled
  *                          to the view's tiles (see data/tiles.js)
  */
-export function drawBase(ctx, view, data, layers) {
+export function drawBase(ctx, view, data, layers, overlay = null) {
   const path = geoPath(view.projection, ctx);
   const geometry = geoPath(view.geometryProjection ?? view.projection, ctx);
 
@@ -33,7 +33,7 @@ export function drawBase(ctx, view, data, layers) {
   ctx.fillStyle = COLORS.ocean;
   ctx.fill();
 
-  if (!data) return; // geometry still loading: show the ocean only
+  if (!data) { overlay?.(); return; } // geometry still loading
 
   if (layers.graticule) {
     ctx.beginPath();
@@ -47,6 +47,8 @@ export function drawBase(ctx, view, data, layers) {
   geometry(data.land);
   ctx.fillStyle = COLORS.land;
   ctx.fill();
+
+  overlay?.();
 
   if (layers.borders) {
     ctx.beginPath();
