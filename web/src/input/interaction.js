@@ -7,11 +7,12 @@
 
 const validLonLat = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
-export function attachInteraction(canvas, { store, getView, previewView, onHover = () => {} }) {
+export function attachInteraction(canvas, { store, getView, previewView, onHover = () => {}, keyboard = true }) {
   let drag = null;
 
   function panBy(dx, dy) {
     const view = getView();
+    if (!view) return;
     const c = view.projection.invert([view.width / 2 - dx, view.height / 2 - dy]);
     // Off the projected surface (e.g. outside an azimuthal disc): keep the
     // last valid centre instead of jumping.
@@ -23,6 +24,7 @@ export function attachInteraction(canvas, { store, getView, previewView, onHover
     const s = store.get();
     const zoom = s.zoom * factor;
     const view = getView();
+    if (!view) return;
     const g = view.projection.invert([px, py]);
     if (!validLonLat(g)) return store.set({ zoom });
 
@@ -79,7 +81,7 @@ export function attachInteraction(canvas, { store, getView, previewView, onHover
     zoomAt(px, py, e.shiftKey ? 0.5 : 2);
   });
 
-  window.addEventListener('keydown', (e) => {
+  if (keyboard) window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, select, textarea')) return;
     if (document.body.dataset.page === 'about') return; // keys scroll the About page, not the map
     const view = getView();

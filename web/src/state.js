@@ -13,6 +13,8 @@ export const DEFAULT_STATE = {
   priority: 'shape',
   mode: 'use',
   tissot: true, // distortion circles (Learn mode)
+  split: false,
+  rightLock: 'area/world',
   lock: null, // CATALOG key of a locked projection (Learn mode), or null = automatic
   selector: 'rules', // 'rules' (band/zoom thresholds) or 'measured' (lowest distortion score)
 };
@@ -29,6 +31,8 @@ export function normalize(s) {
     priority: s.priority === 'area' ? 'area' : 'shape',
     mode: s.mode in MODES ? s.mode : 'use',
     tissot: s.tissot !== false,
+    split: s.split === true,
+    rightLock: typeof s.rightLock === 'string' ? s.rightLock || null : null,
     lock: typeof s.lock === 'string' && s.lock ? s.lock : null,
     selector: s.selector === 'measured' ? 'measured' : 'rules',
   };
@@ -66,7 +70,9 @@ export function stateFromHash(hash, fallback = DEFAULT_STATE) {
     priority: params.get('p') ?? fallback.priority,
     mode: params.get('mode') ?? fallback.mode,
     tissot: params.has('t') ? params.get('t') !== '0' : fallback.tissot,
-    lock: params.has('lock') ? params.get('lock') : fallback.lock,
+    lock: params.has('lock') ? params.get('lock') : params.has('lat') ? null : fallback.lock,
+    split: params.has('split') ? params.get('split') === '1' : params.has('lat') ? false : fallback.split,
+    rightLock: params.has('right') ? params.get('right') : params.has('lat') ? DEFAULT_STATE.rightLock : fallback.rightLock,
     // Links leave `sel` out for the default (rules), so a full link without it means rules.
     selector: params.get('sel') ?? (params.has('lat') ? 'rules' : fallback.selector),
   });
@@ -84,6 +90,7 @@ export function hashFromState(s) {
   if (s.mode === 'learn') {
     params.set('t', s.tissot ? '1' : '0');
     if (s.lock) params.set('lock', s.lock);
+    if (s.split) { params.set('split', '1'); params.set('right', s.rightLock ?? ''); }
   }
   return `#${params}`;
 }
