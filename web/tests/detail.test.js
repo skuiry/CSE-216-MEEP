@@ -220,28 +220,6 @@ describe('gazetteer search', () => {
   });
 });
 
-describe('nearest place', () => {
-  it('finds the closest city anywhere', () => {
-    expect(gazetteer.nearest(32.72, -117.16)).toMatchObject({ name: 'San Diego' });
-    expect(gazetteer.nearest(48.86, 2.35).name).toBe('Paris');
-    expect(gazetteer.nearest(-77.85, 166.67).name).toBe('McMurdo Station');
-    const ocean = gazetteer.nearest(-30, -130); // South Pacific
-    expect(ocean.km).toBeGreaterThan(300);
-  });
-
-  it('agrees with a brute-force search', () => {
-    const rad = Math.PI / 180;
-    for (const [lat, lon] of [[10, 10], [-45, 170], [70, -150], [0.5, -179.9], [55, 90]]) {
-      let best = Infinity;
-      for (const c of gazetteer.cities) {
-        const a = Math.sin(((c.lat - lat) * rad) / 2) ** 2 + Math.cos(lat * rad) * Math.cos(c.lat * rad) * Math.sin(((c.lon - lon) * rad) / 2) ** 2;
-        best = Math.min(best, 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a))));
-      }
-      expect(gazetteer.nearest(lat, lon).km).toBeLessThanOrEqual(best + 1e-6);
-    }
-  });
-});
-
 describe('zoom to fit', () => {
   const byName = (name) => countries50.features.find((f) => f.properties.name === name);
 

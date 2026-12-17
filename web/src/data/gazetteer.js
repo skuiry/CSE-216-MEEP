@@ -1,7 +1,7 @@
 // Offline place index: ~34,000 cities (GeoNames, population >= 15,000; built
 // by scripts/build-cities.js), the countries from Natural Earth, and the
-// prototype's preset places (North Pole, McMurdo Station, ...).
-// Powers search-as-you-type, "Near: ..." and city labels.
+// prototype's preset continents (North Pole, McMurdo Station, ...).
+// Powers search-as-you-type and city labels.
 
 import { PLACES } from './search.js';
 
@@ -88,16 +88,6 @@ export function createGazetteer(data, countries = null) {
 
   for (const e of entries) e.words = e.keys.flatMap(words);
 
-  // 1° grid for nearest-place lookups (cities and preset places).
-  const grid = new Map();
-  const cellKey = (lat, lon) => `${Math.floor(lat)},${((Math.floor(lon) % 360) + 360) % 360}`;
-  for (const e of entries) {
-    if (e.kind === 'country') continue;
-    const k = cellKey(e.lat, e.lon);
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(e);
-  }
-
   /** 0 exact, 1 prefix, 2 a word starts with it, 3 contains it, -1 no match. */
   function rank(e, q) {
     if (e.keys.includes(q)) return 0;
@@ -145,42 +135,6 @@ export function createGazetteer(data, countries = null) {
       }
       hits.sort((a, b) => a[0] - b[0] || KIND_ORDER[a[1].kind] - KIND_ORDER[b[1].kind] || b[1].pop - a[1].pop);
       return hits.slice(0, limit).map(([, e]) => e);
-    },
-
-    /** Nearest city or preset place: { name, detail, km, lat, lon }. */
-    nearest(lat, lon) {
-      const rad = Math.PI / 180;
-      const dist = (e) => {
-        const dLat = (e.lat - lat) * rad;
-        const dLon = (e.lon - lon) * rad;
-        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(e.lat * rad) * Math.sin(dLon / 2) ** 2;
-        return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
-      };
-      let best = null;
-      let bestKm = Infinity;
-      const lat0 = Math.floor(lat);
-      const lon0 = Math.floor(lon);
-      for (let r = 0; r <= 180; r++) {
-        // Nothing in ring r can be closer than this (longitude degrees shrink
-        // toward the poles, so use the narrowest latitude the ring reaches).
-        const narrowest = Math.cos(Math.min(89.9, Math.abs(lat) + r) * rad);
-        if (best && (r - 1) * 111 * narrowest > bestKm) break;
-        for (let dy = -r; dy <= r; dy++) {
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; // ring only
-            const y = lat0 + dy;
-            if (y < -90 || y > 89) continue;
-            for (const e of grid.get(cellKey(y, lon0 + dx)) ?? []) {
-              const km = dist(e);
-              if (km < bestKm) {
-                bestKm = km;
-                best = e;
-              }
-            }
-          }
-        }
-      }
-      return best ? { name: best.name, detail: best.detail, km: bestKm, lat: best.lat, lon: best.lon } : null;
     },
   };
 }

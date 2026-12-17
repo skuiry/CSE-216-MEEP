@@ -169,7 +169,7 @@ let hashTimer = 0;
 function onChange(state) {
   recompute();
   renderer.request();
-  controls.update(state, view, gazetteer?.nearest(state.lat, state.lon));
+  controls.update(state, view);
   const learn = config(state).panel;
   learnPanel.show(learn);
   if (learn) {
