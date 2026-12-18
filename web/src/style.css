@@ -168,6 +168,7 @@ button[type='submit'] { cursor: pointer; }
 
 /* --- learn panel ---------------------------------------------------------- */
 #learn-panel {
+  z-index: 3; /* Keep the Learn controls above the map overlays. */
   --seg: #e3e8e9;
   --seg-current: #3b7c87;
   position: absolute;
@@ -563,6 +564,7 @@ body[data-page='about'] .bar.bottom { display: none; }
 .pane-label select { flex: 1; min-width: 0; width: 100%; font-weight: 500; }
 .pane-label label { flex-shrink: 0; }
 
+/* Keep projection-switch notifications clear of the comparison dropdowns. */
 #map.comparing #toast {
   top: auto;
   bottom: 14px;
@@ -574,12 +576,17 @@ body[data-page='about'] .bar.bottom { display: none; }
   transform: translateY(8px);
   z-index: 2;
 }
-
-#map.comparing #toast.visible {
-  transform: translateY(0);
-}
-
+#map.comparing #toast.visible { transform: translateY(0); }
 #map.comparing:has(#learn-panel.collapsed) #toast {
   left: 10px;
   max-width: min(560px, calc(100% - 20px));
+}
+
+/* In collapsed comparison mode, leave the reopen button its own row. */
+#map.comparing:has(#learn-panel.collapsed) .pane-label {
+  top: 58px;
+}
+#learn-panel.collapsed .collapse {
+  margin: 6px;
+  white-space: nowrap;
 }
