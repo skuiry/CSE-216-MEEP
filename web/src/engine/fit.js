@@ -31,7 +31,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * @param feature  GeoJSON Feature or geometry (Polygon / MultiPolygon)
- * @param state    current view state (priority, selector...); only lat/lon/zoom are replaced
+ * @param state    current view state (priority...); only lat/lon/zoom are replaced
  * @param viewFor  (state) => { projection } for a candidate state (see computeView)
  * @returns { lat, lon, zoom }
  */

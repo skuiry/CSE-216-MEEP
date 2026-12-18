@@ -15,7 +15,7 @@ import {
   geoStereographicRaw,
 } from 'd3-geo';
 import { geoCylindricalEqualArea, geoRobinson } from 'd3-geo-projection';
-import { BASE } from './rules.js';
+import { BASE } from './bands.js';
 
 // d3's stereographic is drawn at half scale at its centre: its formula leaves
 // out the usual factor 2, unlike every other d3 projection (all are true scale

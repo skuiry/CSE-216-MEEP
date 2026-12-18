@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { geoAzimuthalEqualArea, geoMercator, geoStereographic } from 'd3-geo';
 import { geoMollweide, geoRobinson } from 'd3-geo-projection';
-import { selectFamily, switchPoints } from '../src/engine/rules.js';
+import { selectFamily, switchPoints } from '../src/engine/bands.js';
 import {
   CATALOG,
   blendProjections,
@@ -44,7 +44,6 @@ describe('hysteresis factor', () => {
 
   it('every mode defines the settings the app reads', () => {
     for (const mode of Object.values(MODES)) {
-      expect(mode.hysteresis).toBeGreaterThanOrEqual(0);
       expect(mode.transitionMs).toBeGreaterThanOrEqual(0);
       expect(mode.layers).toHaveProperty('tissot');
     }

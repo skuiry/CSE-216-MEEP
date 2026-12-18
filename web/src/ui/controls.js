@@ -1,7 +1,7 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
 import { CITY_NAMES, PLACES, closestCity } from '../data/search.js';
-import { LEVEL_NAMES, band, zoomLevel } from '../engine/rules.js';
+import { LEVEL_NAMES, band, zoomLevel } from '../engine/bands.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);

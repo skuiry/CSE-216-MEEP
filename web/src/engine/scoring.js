@@ -1,6 +1,6 @@
 // Distortion scoring: measure every candidate projection over the current view
-// and rank them. This is the "measured" selector, an alternative to the band
-// rules in rules.js, and the basis of the Learn-mode leaderboard.
+// and rank them. This is the "measured" selector,
+// and the basis of the Learn-mode leaderboard.
 //
 // How a view is scored
 // 1. Sample a grid of ground points covering the viewport. The same points

@@ -114,10 +114,6 @@ describe('measured view', () => {
     const v = computeView(s, null, W, H);
     expect(v.source).toBe('measured');
     expect(familyKey(v.family)).toBe(v.scores[0].key);
-    const rules = computeView({ ...s, selector: 'rules' }, null, W, H);
-    expect(rules.source).toBe('rules');
-    expect(rules.scores).toBeNull();
-    expect(computeView({ ...s, selector: 'rules' }, null, W, H, { withScores: true }).scores).toHaveLength(10);
   });
 
   it('a lock still wins over the measured selector', () => {

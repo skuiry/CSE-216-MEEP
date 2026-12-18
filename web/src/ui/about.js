@@ -2,7 +2,7 @@
 // for, and how distortion is measured.
 //
 // Every threshold, weight, margin and example value on the page is read from
-// the code the map itself runs (rules.js, modes.js, scoring.js, ...), or
+// the code the map itself runs (bands.js, modes.js, scoring.js, ...), or
 // computed with it when the page opens, so the page cannot drift out of date.
 
 import { CATALOG, buildProjection, describe, scaleFor } from '../engine/projections.js';

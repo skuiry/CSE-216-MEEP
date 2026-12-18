@@ -57,19 +57,6 @@ function fullLand(res) {
   return { type: 'MultiPolygon', coordinates: polys };
 }
 
-describe('detail levels', () => {
-  it('switch by zoom, with hysteresis', () => {
-    expect(detailLevel(1)).toBe('110m');
-    expect(detailLevel(4)).toBe('50m');
-    expect(detailLevel(10)).toBe('10m');
-    expect(detailLevel(2.8, '50m')).toBe('50m'); // stays until 2.7
-    expect(detailLevel(2.8, '110m')).toBe('110m');
-    expect(detailLevel(8.5, '10m')).toBe('10m'); // stays until 8.3
-    expect(detailLevel(8.5, '50m')).toBe('50m');
-    expect(DETAIL_LEVELS['10m'].enter).toBeGreaterThan(DETAIL_LEVELS['50m'].enter);
-  });
-});
-
 describe('tiles', () => {
   it('cover every viewport point of a view', () => {
     for (const [lat, lon, zoom] of [[60, 5, 6], [-54, -68, 8], [0, 179, 5], [78, 15, 10], [35, 139, 12]]) {

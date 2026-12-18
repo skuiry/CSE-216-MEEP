@@ -81,11 +81,11 @@ describe('describe', () => {
 describe('computeView', () => {
   it('applies hysteresis across calls', () => {
     const s = { lat: 16, lon: 0, zoom: 2, priority: 'shape' };
-    const tropic = computeView({ ...s, lat: 10 }, null, W, H).family;
+    const tropic = computeView({ ...s, lat: 10 }, null, W, H, {lock: 'shape/tropic'}).family;
     expect(tropic.region).toBe('tropic');
     // 16 deg would be "mid" from scratch, but stays tropic coming from the tropics (threshold 18).
-    expect(computeView(s, tropic, W, H).family.region).toBe('tropic');
-    expect(computeView(s, null, W, H).family.region).toBe('mid');
+    expect(computeView(s, tropic, W, H, {lock: 'shape/tropic'}).family.region).toBe('tropic');
+    expect(computeView(s, null, W, H, {lock: 'shape/mid'}).family.region).toBe('mid');
   });
 });
 

@@ -2,7 +2,7 @@
 // and the projection table for each combination.
 
 import { describe, expect, it } from 'vitest';
-import { BASE, band, selectFamily, zoomLevel } from '../src/engine/rules.js';
+import { BASE, band, selectFamily, zoomLevel } from '../src/engine/bands.js';
 import { describe as describeFamily } from '../src/engine/projections.js';
 import { kmAcross } from '../src/ui/about.js';
 

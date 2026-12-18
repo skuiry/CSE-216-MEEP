@@ -158,7 +158,7 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 
 | Path | Role |
 |---|---|
-| `src/engine/rules.js` | `band`, `zoomLevel`, `selectFamily` (hysteresis): the rules table |
+| `src/engine/bands.js` | `band`, `zoomLevel`, `selectFamily` (hysteresis): the rules table |
 | `src/engine/projections.js` | Family + live centre -> d3 projection, with the projection names |
 | `src/engine/view.js` | State + previous family -> view (handles locking) |
 | `src/engine/transition.js` | Morphs between projections (blends screen positions; the centre stays fixed; reverses cleanly) |

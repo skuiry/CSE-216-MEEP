@@ -25,7 +25,7 @@ const canvas = document.querySelector('#map canvas');
 
 const store = createStore(stateFromHash(location.hash));
 const transition = createTransition();
-let family = null; // last committed automatic family, feeds the hysteresis
+let family = null; // last committed automatic family
 let view = null; // target view: what the map is (or is morphing) toward
 let detail = null; // picks 110m / 50m / 10m geometry per view (data/loader.js)
 let gazetteer = null; // offline place index, loaded after the map (data/gazetteer.js)
@@ -35,12 +35,10 @@ let hoverPx = null; // cursor position over the map, for the distortion readout
 const size = () => [mapEl.clientWidth, mapEl.clientHeight];
 const config = (s = store.get()) => modeConfig(s.mode);
 // Locking is a Learn-mode tool; Use mode is always automatic. Learn mode also
-// scores every candidate for its leaderboard, whichever selector is active.
+// scores every candidate for its leaderboard
 const viewOptions = (s) => ({
-  hysteresis: config(s).hysteresis,
   scoreMargin: config(s).scoreMargin,
   lock: config(s).panel ? s.lock : null,
-  withScores: config(s).panel,
 });
 
 let prevState = store.get();
@@ -56,8 +54,6 @@ function reasonFor(prev, next, before, now) {
 function recompute() {
   const s = store.get();
   const prev = view;
-  // A family chosen by the other selector says nothing useful to this one's
-  // hysteresis, so start fresh when the selector changes.
   view = computeView(s, family, ...size(), viewOptions(s));
   // While locked, forget the automatic family so unlocking starts fresh.
   family = view.locked ? null : view.family;
@@ -70,7 +66,7 @@ function recompute() {
   prevState = s;
 }
 
-/** Same as recompute() but without committing the family (no hysteresis side effects). */
+/** Same as recompute() but without committing the family. */
 const previewView = (state) => computeView(state, family, ...size(), viewOptions(state));
 
 const renderer = createRenderer(canvas, {
