@@ -624,6 +624,13 @@ body[data-page='about'] .bar.bottom { display: none; }
     gap: 4px 10px;
     font-size: 11px;
   }
+  #status-near {
+    flex: 0 0 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .zoom { right: 10px; top: 10px; z-index: 4; }
   .zoom button {
