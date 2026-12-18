@@ -76,19 +76,17 @@ export function createLearnPanel(root, { store }) {
       el.property.textContent = view.property;
       el.property.dataset.kind = view.property;
       if (source === 'locked') el.why.textContent = lockedText(family, shortName);
-      else if (source === 'measured') el.why.textContent = measuredText(scores.find((s) => s.key === currentKey), scores.length);
-      else el.why.textContent = whyText(family, state.lat);
+      else el.why.textContent = measuredText(scores.find((s) => s.key === currentKey), scores.length);
 
       // Unless the rules chose, the bars show where the view actually is
       // (a locked or measured family's band/scale says nothing about the view).
-      const byRules = source === 'rules';
-      const region = byRules ? family.region : band(state.lat);
-      const level = byRules ? family.level : zoomLevel(state.zoom);
+      const region = band(state.lat);
+      const level = zoomLevel(state.zoom);
       const ns = state.lat < 0 ? 'S' : 'N';
       el.latLabel.textContent = `${region} band · ${Math.abs(state.lat).toFixed(1)}°${ns}`;
       el.zoomLabel.textContent = `${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×`;
-      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, !byRules);
-      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, !byRules);
+      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis);
+      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis);
 
       const nextItems = {
         locked: () => [li('Automatic switching is off while a projection is locked.', 'muted')],
@@ -98,18 +96,13 @@ export function createLearnPanel(root, { store }) {
             'muted',
           ),
         ],
-        rules: () =>
-          nextSwitches(family, hysteresis).map((s) =>
-            li(`${s.action} → ${s.changes ? s.result.replace(/\s*\(.*\)/, '') : 'no change at this scale'}`, s.changes ? '' : 'muted'),
-          ),
       };
       el.next.replaceChildren(...nextItems[source]());
 
       // Leaderboard: how every projection scores in this view.
       if (scores) {
-        const rulesKey = byRules ? currentKey : familyKey(selectFamily(state.priority, state.lat, state.zoom));
-        renderScores(el.scores, scores, currentKey, rulesKey);
-        el.compare.textContent = source === 'rules' || source === 'measured' ? rulesComparison(scores, rulesKey, MIN_VISIBLE_GAIN) : '';
+        renderScores(el.scores, scores, currentKey);
+        el.compare.textContent = '';
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 

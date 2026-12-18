@@ -5,7 +5,7 @@ import { createStore, stateFromHash, hashFromState } from './state.js';
 import { computeView } from './engine/view.js';
 import { createTransition } from './engine/transition.js';
 import { distortionAt } from './engine/distortion.js';
-import { measuredSwitchReason, switchReason } from './engine/explain.js';
+import { measuredSwitchReason } from './engine/explain.js';
 import { familyKey } from './engine/scoring.js';
 import { clipToView, visibleRadius } from './engine/projections.js';
 import { fitFeature } from './engine/fit.js';
@@ -48,15 +48,9 @@ let prevState = store.get();
 /** Why the projection changed between two views (for the Learn-mode note). */
 function reasonFor(prev, next, before, now) {
   if (prev.locked !== next.locked) return next.locked ? 'Projection locked' : 'Automatic selection back on';
-  if (before.selector !== now.selector) {
-    return now.selector === 'measured' ? 'Now choosing by measured distortion' : 'Now choosing by rules';
-  }
   if (before.priority !== now.priority) return `Priority changed to preserve ${now.priority}`;
-  if (next.source === 'measured') {
-    const entry = (v) => next.scores.find((e) => e.key === familyKey(v.family));
-    return measuredSwitchReason(entry(prev), entry(next));
-  }
-  return switchReason(prev.family, next.family, now.lat, now.zoom, config(now).hysteresis);
+  const entry = (v) => next.scores.find((e) => e.key === familyKey(v.family));
+  return measuredSwitchReason(entry(prev), entry(next));
 }
 
 function recompute() {
@@ -64,7 +58,6 @@ function recompute() {
   const prev = view;
   // A family chosen by the other selector says nothing useful to this one's
   // hysteresis, so start fresh when the selector changes.
-  if (s.selector !== prevState.selector) family = null;
   view = computeView(s, family, ...size(), viewOptions(s));
   // While locked, forget the automatic family so unlocking starts fresh.
   family = view.locked ? null : view.family;

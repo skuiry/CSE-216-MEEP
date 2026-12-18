@@ -24,9 +24,6 @@ export function createControls(root, { store, zoomBy }) {
   for (const radio of root.querySelectorAll('input[name="priority"]')) {
     radio.addEventListener('change', () => store.set({ priority: radio.value }));
   }
-  for (const radio of root.querySelectorAll('input[name="selector"]')) {
-    radio.addEventListener('change', () => store.set({ selector: radio.value }));
-  }
 
   $('#zoom-in').addEventListener('click', () => zoomBy(1.4));
   $('#zoom-out').addEventListener('click', () => zoomBy(1 / 1.4));
@@ -73,11 +70,10 @@ export function createControls(root, { store, zoomBy }) {
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
-    // Unless the rules chose, describe where the view is, not the chosen family.
-    const byRules = view.source === 'rules';
-    const region = byRules ? view.family.region : band(state.lat);
-    const level = byRules ? view.family.level : zoomLevel(state.zoom);
-    status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
+    // describe where the view is, not the chosen family.
+    const region = band(state.lat);
+    const level = zoomLevel(state.zoom);
+    status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×`;
     const near = nearest ?? closestCity(state.lat, state.lon); // preset list until the city list loads
     status.near.textContent =
       near.km <= 150 ? `Near ${near.name}` : `Closest city: ${near.name} (${Math.round(near.km).toLocaleString()} km)`;
@@ -86,10 +82,6 @@ export function createControls(root, { store, zoomBy }) {
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
       radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);
       radio.disabled = view.locked; // a locked projection fixes what is preserved
-    }
-    for (const radio of root.querySelectorAll('input[name="selector"]')) {
-      radio.checked = radio.value === state.selector;
-      radio.disabled = view.locked;
     }
   }
 

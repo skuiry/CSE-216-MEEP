@@ -1,11 +1,10 @@
-// The About page: how MEEP chooses a projection, what each projection is good
+// The About page: how MEEP measures projections, what each projection is good
 // for, and how distortion is measured.
 //
 // Every threshold, weight, margin and example value on the page is read from
 // the code the map itself runs (rules.js, modes.js, scoring.js, ...), or
 // computed with it when the page opens, so the page cannot drift out of date.
 
-import { BASE, switchPoints } from '../engine/rules.js';
 import { CATALOG, buildProjection, describe, scaleFor } from '../engine/projections.js';
 import { distortionAt } from '../engine/distortion.js';
 import { MIN_VISIBLE_GAIN, SAMPLE_GRID, WEIGHTS } from '../engine/scoring.js';
@@ -25,151 +24,68 @@ const shortName = (name) => name.replace(/\s*\(.*\)/, '');
 const propertyOf = (name) => name.match(/\(([^)]+)\)/)[1];
 const tag = (property) => `<span class="tag" data-kind="${property}">${property}</span>`;
 
-const LEVELS = [
-  ['world', 'World'],
-  ['overview', 'Hemisphere'],
-  ['regional', 'Continent or smaller'],
-];
-const BANDS = [
-  ['tropic', 'Tropics'],
-  ['mid', 'Mid-latitudes'],
-  ['polar', 'Polar'],
-];
-
 /**
  * What each projection is good at, what to watch out for, and a view where
  * the rules choose it (checked by tests/about.test.js).
  */
 export const PROJECTION_NOTES = {
-  'shape/world': {
+  'shape/world': { //Robinson
     good: 'A familiar picture of the whole world. Shapes and sizes are both a little off everywhere, but nothing is badly wrong.',
     watch: 'Nothing is exactly true: it is neither conformal nor equal-area. The poles are drawn as lines.',
-    view: { lat: 20, lon: 0, zoom: 0.2 },
+    view: { lat: 0, lon: 10, zoom: 0.2 },
   },
-  'area/world': {
+  'area/world': { //Equal Earth
     good: 'Comparing sizes across the whole world: Africa really is 14 times the size of Greenland here.',
     watch: 'Shapes shear toward the left and right edges and at high latitudes.',
-    view: { lat: 20, lon: 0, zoom: 0.2 },
+    view: { lat: 0, lon: 10, zoom: 0.2 },
   },
-  'shape/overview': {
+  'shape/overview': { //Stereographic
     good: 'Hemisphere-sized views anywhere on the globe. Shapes are true everywhere, and it is centred on the view, so the middle of the map is the most accurate part.',
     watch: 'Sizes grow away from the centre: twice as wide (4 times the area) 90° from the centre.',
-    view: { lat: 20, lon: 20, zoom: 0.5 },
+    view: { lat: 10, lon: 20, zoom: 0.45 },
   },
-  'area/overview': {
+  'area/overview': { //Lamber Azimuthal
     good: 'Showing how something is spread across a hemisphere (population, climate, land cover) with true areas.',
     watch: 'Shapes shear more and more away from the centre, most at the edge of the hemisphere.',
-    view: { lat: 20, lon: 20, zoom: 0.5 },
+    view: { lat: 10, lon: 20, zoom: 0.45 },
   },
-  'shape/tropic': {
+  'shape/tropic': { //Mercator
     good: 'Regions near the equator. Shapes and directions are true, and close to the equator sizes are nearly true too.',
     watch: 'Sizes grow quickly away from the equator: everything at 60° is drawn 4 times too big (see the worked example below).',
-    view: { lat: 3, lon: 110, zoom: 1.5 },
+    view: { lat: -2, lon: 20, zoom: 1.25 },
   },
-  'area/tropic': {
+  'area/tropic': { //Lambert cylindrical
     good: 'Comparing areas within the tropics.',
     watch: 'Shapes are flattened north–south more and more away from the equator.',
-    view: { lat: 3, lon: 110, zoom: 1.5 },
+    view: { lat: -2, lon: 20, zoom: 1.25 },
   },
-  'shape/mid': {
+  'shape/mid': { //Lambert conformal cylindrical
     good: 'Mid-latitude regions that are wide from east to west: the United States, Europe, China. Aviation charts use it.',
     watch: 'Scale is exact only along its two standard parallels and grows slowly away from them.',
     view: { lat: 40, lon: -98, zoom: 1.5 },
   },
-  'area/mid': {
+  'area/mid': { //Albers conic
     good: 'Maps of data over mid-latitude countries, where true area matters (the US Census Bureau uses it).',
-    watch: 'Shapes shear slightly away from its two standard parallels.',
+    watch: 'Shapes deform slightly away from its two standard parallels.',
     view: { lat: 40, lon: -98, zoom: 1.5 },
   },
-  'shape/polar': {
+  'shape/polar': { //polar stereographic
     good: 'The Arctic and Antarctic, e.g. sea-ice charts. Shapes are true all around the pole.',
     watch: 'Sizes grow away from the pole: 4 times too big by the equator.',
-    view: { lat: 75, lon: -40, zoom: 1.5 },
+    view: { lat: -89, lon: 0, zoom: 0.65 },
   },
-  'area/polar': {
+  'area/polar': { //polar lambert azimuthal
     good: 'Comparing areas around a pole, such as how far sea ice extends.',
-    watch: 'Shapes shear more and more away from the pole.',
-    view: { lat: -80, lon: 0, zoom: 1.5 },
+    watch: 'Shapes deform more and more away from the pole.',
+    view: { lat: -89, lon: 0, zoom: 0.65 },
   },
 };
 
 /** A link to a view on the map, opened in Learn mode so the panel explains it. */
-export function viewHash({ lat, lon, zoom }, priority) {
-  return `#lat=${lat}&lon=${lon}&z=${zoom}&p=${priority}&mode=learn&t=1&lock=`;
+export function viewHash({ lat, lon, zoom }, priority, lock) {
+  return `#lat=${lat}&lon=${lon}&z=${zoom}&p=${priority}&mode=learn&t=1&lock=${lock}`;
 }
 
-function rulesTable() {
-  const cell = (priority, region, level) => {
-    const { name } = describe({ priority, region, level, south: false });
-    return `<span class="pname">${shortName(name)}</span>`;
-  };
-  const rows = BANDS.map(
-    ([region, label]) =>
-      `<tr><th scope="row">${label}</th>${LEVELS.map(
-        ([level]) => `<td>${cell('shape', region, level)}<span class="sep">or</span>${cell('area', region, level)}</td>`,
-      ).join('')}</tr>`,
-  ).join('');
-  return `<table class="about-table rules-grid">
-    <thead><tr><th></th>${LEVELS.map(([, label]) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody>${rows}</tbody>
-  </table>
-  <p class="small muted">Each cell: the projection for <strong>Preserve: Shape</strong>, then for <strong>Preserve: Area</strong>.</p>`;
-}
-
-function bandsAndLevels() {
-  const { lat, zoom } = BASE;
-  return `<div class="two-col">
-    <div>
-      <h4>1. Latitude band of the map centre</h4>
-      <ul>
-        <li><strong>Tropics:</strong> within ${deg(lat.mid)} of the equator</li>
-        <li><strong>Mid-latitudes:</strong> ${deg(lat.mid)} to ${deg(lat.polar)}</li>
-        <li><strong>Polar:</strong> beyond ${deg(lat.polar)}</li>
-      </ul>
-    </div>
-    <div>
-      <h4>2. Zoom level</h4>
-      <ul>
-        <li><strong>World:</strong> zoom ${zoomText(zoom.overview)} or less (${km(kmAcross(zoom.overview))} km or more across, about 2/3 of the way around the globe)</li>
-        <li><strong>Hemisphere:</strong> up to ${zoomText(zoom.regional)} (${km(kmAcross(zoom.regional))} km, about 1/6 of the way around)</li>
-        <li><strong>Continent or smaller:</strong> closer than ${zoomText(zoom.regional)}</li>
-      </ul>
-    </div>
-  </div>
-  <p class="small muted">Zoom 1× shows ${km(kmAcross(1))} km across the map’s width, the same as the Python prototype.</p>`;
-}
-
-function hysteresisTable() {
-  const factors = [
-    ['Default margins (1×)', 1],
-    [`Use mode (${MODES.use.hysteresis}×)`, MODES.use.hysteresis],
-    [`Learn mode (${MODES.learn.hysteresis}×)`, MODES.learn.hysteresis],
-  ];
-  const rows = [
-    ['Tropics ↔ mid-latitudes', BASE.lat.mid, 'tropicToMid', 'midToTropic', 'lat'],
-    ['Mid-latitudes ↔ polar', BASE.lat.polar, 'midToPolar', 'polarToMid', 'lat'],
-    ['World ↔ hemisphere', BASE.zoom.overview, 'worldToOverview', 'overviewToWorld', 'zoom'],
-    ['Hemisphere ↔ continent', BASE.zoom.regional, 'overviewToRegional', 'regionalToOverview', 'zoom'],
-  ];
-  const fmt = (group, v) => (group === 'lat' ? deg(v) : zoomText(v));
-  const body = rows
-    .map(
-      ([label, nominal, out, back, group]) =>
-        `<tr><th scope="row">${label}</th><td>${fmt(group, nominal)}</td>${factors
-          .map(([, h]) => {
-            const p = switchPoints(h)[group];
-            return `<td>${fmt(group, p[out])} / ${fmt(group, p[back])}</td>`;
-          })
-          .join('')}</tr>`,
-    )
-    .join('');
-  return `<table class="about-table">
-    <thead><tr><th></th><th scope="col">Threshold</th>${factors.map(([l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead>
-    <tbody>${body}</tbody>
-  </table>
-  <p class="small muted">Each switch point is shown as “going out / coming back”: going toward the pole or zooming in, then
-  returning. Between the two, the map keeps whichever projection it already has.</p>`;
-}
 
 function projectionCards() {
   return CATALOG.map(({ key, name, family }) => {
@@ -180,7 +96,7 @@ function projectionCards() {
       <p class="small muted">MEEP uses it for ${designedFor(family)}, preserving ${family.priority}.</p>
       <p><strong>Good for:</strong> ${notes.good}</p>
       <p><strong>Watch out:</strong> ${notes.watch}</p>
-      <a class="see" href="${viewHash(notes.view, family.priority)}">See it on the map →</a>
+      <a class="see" href="${viewHash(notes.view, family.priority, key)}">See it on the map →</a>
     </article>`;
   }).join('');
 }
@@ -219,7 +135,6 @@ function modesTable() {
   return `<table class="about-table">
     <thead><tr><th></th><th scope="col">Use</th><th scope="col">Learn</th></tr></thead>
     <tbody>
-      ${row('Rule margins (hysteresis)', (m) => `${m.hysteresis}× the default margins`)}
       ${row('Measured selector switches when', (m) => `the new projection scores ${Math.round(m.scoreMargin * 100)}% lower`)}
       ${row('Morph between projections', (m) => `${m.transitionMs} ms`)}
       ${row('Labels', (m) => yes(m.layers.labels))}
@@ -231,7 +146,6 @@ function modesTable() {
 
 const SECTIONS = [
   ['overview', 'What MEEP does'],
-  ['rules', 'The rules'],
   ['projections', `The ${CATALOG.length} projections`],
   ['distortion', 'Measuring distortion'],
   ['measured', 'Choosing by measurement'],
@@ -261,36 +175,9 @@ export function aboutHtml() {
       <li><strong>Area</strong> favours <em>equal-area</em> projections: every region keeps its true relative size, but
       shapes can be inconsistent.</li>
     </ul>
-    <p>And how MEEP chooses with <strong>Choose by</strong>: fixed <a href="#about-rules" data-scroll>rules</a>
-    (the default), or by <a href="#about-measured" data-scroll>measuring</a> every projection’s distortion over the view.</p>
+    <p>And how MEEP chooses by <a href="#about-measured" data-scroll>measuring</a> every projection’s distortion over the view.</p>
     <p>Every projection is re-centred on the exact map centre every frame, so the least distorted part of the map is
     always where you are looking.</p>
-  </section>
-
-  <section id="about-rules">
-    <h2>The rules</h2>
-    <p>The rules are based on previous cartography work. They look at two things:</p>
-    ${bandsAndLevels()}
-    <h4>3. Pick the projection for that band and level</h4>
-    ${rulesTable()}
-    <h4>Why these choices</h4>
-    <ul>
-      <li><strong>World scale:</strong> the view spans most of the globe, so no projection fits it well. MEEP uses
-      whole-world projections that spread the error out evenly.</li>
-      <li><strong>Hemisphere scale:</strong> a <em>plane</em> touching the globe at the map centre, whatever the
-      latitude. Distortion is smallest in the middle of the view and grows evenly in every direction.</li>
-      <li><strong>Continent scale and closer:</strong> fit a simple surface to the band in view. A <em>cylinder</em>
-      touches the globe along the equator (tropics), a <em>cone</em> cuts it along two parallels (mid-latitudes), and a
-      <em>plane</em> touches it at the pole (polar). The cone’s two standard parallels follow the map centre: 8° either
-      side of it, kept within the mid-latitude band.</li>
-    </ul>
-    <h4>Hysteresis: no flickering at a boundary</h4>
-    <p>If the map switched exactly at ${deg(BASE.lat.mid)}, a centre sitting near ${deg(BASE.lat.mid)} would flicker between two projections while you
-    pan. So each threshold has two switch points: going out, the map waits until you are a little past the threshold;
-    coming back, it waits until you are a little past it the other way. Each mode scales them:</p>
-    ${hysteresisTable()}
-    <p class="small muted">A jump (a search result or a link) can cross several thresholds at once. The rules then repeat
-    until the choice stops changing, so the map lands on the right projection straight away.</p>
   </section>
 
   <section id="about-projections">
@@ -327,7 +214,7 @@ export function aboutHtml() {
 
   <section id="about-measured">
     <h2>Choosing by measurement</h2>
-    <p>With <strong>Choose by: Measured</strong>, MEEP ignores the rules and scores all ${CATALOG.length} projections on the current
+    <p>MEEP scores all ${CATALOG.length} projections on the current
     view, then uses the lowest score.</p>
     <ol class="steps">
       <li><strong>Sample the view.</strong> Take a grid of ${SAMPLE_GRID[0]} × ${SAMPLE_GRID[1]} = ${n} points spread over the
