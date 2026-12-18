@@ -1,6 +1,5 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
-import { CITY_NAMES, PLACES } from '../data/search.js';
 import { LEVEL_NAMES, band, zoomLevel } from '../engine/rules.js';
 
 export function createControls(root, { store, zoomBy }) {
@@ -12,13 +11,6 @@ export function createControls(root, { store, zoomBy }) {
     context: $('#status-context'),
     perf: $('#status-perf'),
   };
-
-  for (const name of CITY_NAMES) citySelect.add(new Option(name, name));
-  citySelect.addEventListener('change', () => {
-    const coords = PLACES[citySelect.value];
-    if (coords) store.set({ lat: coords[0], lon: coords[1], zoom: coords[2] });
-    citySelect.blur();
-  });
 
   for (const radio of root.querySelectorAll('input[name="priority"]')) {
     radio.addEventListener('change', () => store.set({ priority: radio.value }));

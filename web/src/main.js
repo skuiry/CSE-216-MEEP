@@ -191,8 +191,7 @@ loadDetail(`${BASE_URL}data/tiles/`, { onLoad: () => renderer.request() })
   .then((d) => {
     detail = d;
     renderer.request();
-    // Then, in the background: the city list (~0.7 MB) and 50m countries for
-    // search, "Near ..." and labels.
+    // Then, in the background: the city list (~0.7 MB) and 50m countries for search.
     return Promise.all([
       fetch(`${BASE_URL}data/cities.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`cities.json: ${r.status}`)))),
       loadCountries50().catch(() => detail.countries()),
@@ -201,7 +200,7 @@ loadDetail(`${BASE_URL}data/tiles/`, { onLoad: () => renderer.request() })
   .then(([cities, countries]) => {
     detail.useCountries(countries);
     gazetteer = createGazetteer(cities, countries);
-    onChange(store.get()); // refresh "Near ..." now that every city is known
+    onChange(store.get());
     search.refresh();
   })
   .catch((err) => {
