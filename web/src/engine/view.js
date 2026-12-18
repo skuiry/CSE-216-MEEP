@@ -5,13 +5,13 @@ import { scoreCandidates, selectMeasured } from './scoring.js';
 
 /**
  * Compute the view for `state` in a `width` x `height` viewport.
- * `prevFamily` feeds the hysteresis. Callers decide whether to keep the
+ * Callers decide whether to keep the
  * returned family (commit) or discard it (preview, e.g. zoom-about-cursor).
  *
  * options.scoreMargin  how much better (fraction) a measured candidate must be to switch
  * options.lock         CATALOG key to force one projection, or null for automatic
  * 
- * view.source says who chose: 'rules', 'measured' or 'locked'.
+ * view.source says who chose: 'measured' or 'locked'.
  * view.scores is the ranked candidate list when it was computed, else null.
  */
 export function computeView(

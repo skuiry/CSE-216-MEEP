@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { geoAzimuthalEqualArea, geoMercator, geoStereographic } from 'd3-geo';
 import { geoMollweide, geoRobinson } from 'd3-geo-projection';
-import { selectFamily, switchPoints } from '../src/engine/bands.js';
 import {
   CATALOG,
   blendProjections,
@@ -10,45 +9,16 @@ import {
   describe as describeFamily,
 } from '../src/engine/projections.js';
 import { distortionAt } from '../src/engine/distortion.js';
-import { designedFor, lockedText, nextSwitches, switchReason, whyText } from '../src/engine/explain.js';
+import { designedFor, lockedText } from '../src/engine/explain.js';
 import { createTransition } from '../src/engine/transition.js';
 import { computeView } from '../src/engine/view.js';
 import { tissotGeometry, tissotGrid } from '../src/render/layers/tissot.js';
 import { hashFromState, stateFromHash } from '../src/state.js';
-import { MODES } from '../src/modes.js';
 
 const W = 1000;
 const H = 640;
 const fam = (priority, region, level, south = false) => ({ priority, region, level, south });
 
-describe('hysteresis factor', () => {
-  it('1 gives the default switch points', () => {
-    expect(switchPoints(1)).toEqual({
-      lat: { tropicToMid: 18, midToTropic: 12, midToPolar: 73, polarToMid: 67 },
-      zoom: { worldToOverview: 0.29, overviewToWorld: 0.23, overviewToRegional: 1.16, regionalToOverview: 0.94 },
-    });
-  });
-
-  it('0 switches at the nominal thresholds; 0.5 halfway', () => {
-    expect(switchPoints(0).lat.tropicToMid).toBe(15);
-    expect(switchPoints(0).zoom.overviewToRegional).toBe(1.05);
-    expect(switchPoints(0.5).lat.tropicToMid).toBe(16.5);
-    expect(switchPoints(0.5).lat.midToTropic).toBe(13.5);
-  });
-
-  it('changes where the selector switches', () => {
-    const tropic = fam('shape', 'tropic', 'regional');
-    expect(selectFamily('shape', 17, 2, tropic, 1).region).toBe('tropic'); // default: needs 18
-    expect(selectFamily('shape', 17, 2, tropic, 0.5).region).toBe('mid'); // Learn: 16.5
-  });
-
-  it('every mode defines the settings the app reads', () => {
-    for (const mode of Object.values(MODES)) {
-      expect(mode.transitionMs).toBeGreaterThanOrEqual(0);
-      expect(mode.layers).toHaveProperty('tissot');
-    }
-  });
-});
 
 describe('distortionAt', () => {
   const at = (p, lon, lat) => distortionAt(p.scale(500).translate([0, 0]), lon, lat);
@@ -155,36 +125,9 @@ describe('transition', () => {
 });
 
 describe('explanations', () => {
-  it('names the threshold that caused a switch', () => {
-    const h = 0.5;
-    expect(switchReason(fam('shape', 'tropic', 'regional'), fam('shape', 'mid', 'regional'), 17, 2, h)).toBe(
-      'Crossed 16.5°N into the mid-latitude band', // same value the panel's tick shows
-    );
-    expect(switchReason(fam('shape', 'mid', 'overview'), fam('shape', 'mid', 'regional'), 40, 1.2, 1)).toBe(
-      'Zoomed in past 1.16× into continent scale',
-    );
-    expect(switchReason(fam('shape', 'mid', 'regional'), fam('area', 'mid', 'regional'), 40, 2, 1)).toBe(
-      'Priority changed to preserve area',
-    );
-  });
-
-  it('lists the next switches, flagging ones that keep the same projection', () => {
-    const world = nextSwitches(fam('shape', 'tropic', 'world'), 1);
-    expect(world).toContainEqual({ action: 'Pan poleward past 18°', result: 'Robinson (compromise)', changes: false });
-    expect(world).toContainEqual({ action: 'Zoom in past 0.29×', result: 'Stereographic (conformal)', changes: true });
-    const mid = nextSwitches(fam('area', 'mid', 'regional'), 1).map((s) => s.action);
-    expect(mid).toEqual(['Pan equatorward below 12°', 'Pan poleward past 73°', 'Zoom out below 0.94×']);
-  });
-
   it('explains a locked projection by where MEEP would normally use it', () => {
     expect(lockedText(fam('shape', 'tropic', 'regional'), 'Mercator')).toContain('Mercator for continent-sized and closer views near the equator');
     for (const { family } of CATALOG) expect(designedFor(family)).toBeTruthy();
-  });
-
-  it('explains every catalog projection, including the conic parallels', () => {
-    for (const { family } of CATALOG) expect(whyText(family, 40).length).toBeGreaterThan(40);
-    expect(whyText(fam('shape', 'mid', 'regional'), 40)).toContain('32°N and 48°N');
-    expect(whyText(fam('area', 'mid', 'regional', true), -40)).toContain('48°S and 32°S');
   });
 });
 

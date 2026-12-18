@@ -9,7 +9,7 @@ import {
 } from '../src/engine/scoring.js';
 import { CATALOG, buildProjection } from '../src/engine/projections.js';
 import { computeView } from '../src/engine/view.js';
-import { measuredSwitchReason, measuredText, rulesComparison } from '../src/engine/explain.js';
+import { measuredSwitchReason, measuredText } from '../src/engine/explain.js';
 import { geoDistance } from 'd3-geo';
 
 const W = 1280;
@@ -109,15 +109,15 @@ describe('selectMeasured', () => {
 });
 
 describe('measured view', () => {
-  it('computeView chooses by score when the selector is "measured"', () => {
-    const s = { ...view(20, 0, 0.55), selector: 'measured' };
+  it('computeView chooses by score', () => {
+    const s = { ...view(20, 0, 0.55)};
     const v = computeView(s, null, W, H);
     expect(v.source).toBe('measured');
     expect(familyKey(v.family)).toBe(v.scores[0].key);
   });
 
   it('a lock still wins over the measured selector', () => {
-    const v = computeView({ ...view(20, 0, 0.55), selector: 'measured' }, null, W, H, { lock: 'shape/tropic' });
+    const v = computeView({ ...view(20, 0, 0.55)}, null, W, H, { lock: 'shape/tropic' });
     expect(v.source).toBe('locked');
     expect(v.name).toBe('Mercator (conformal)');
   });
@@ -130,11 +130,6 @@ describe('measured explanations', () => {
     const text = measuredText(scores[0], scores.length);
     expect(text).toMatch(/^Measured: of all 10 projections/);
     expect(text).toMatch(/Angles are true|Areas are true|Angles are off/);
-  });
-
-  it('compare the rules pick with the measured best', () => {
-    expect(rulesComparison(scores, 'shape/world', MIN_VISIBLE_GAIN)).toMatch(/^The rules pick Robinson, with [\d.]+× the distortion of /);
-    expect(rulesComparison(scores, scores[0].key, MIN_VISIBLE_GAIN)).toMatch(/^The rules pick the same projection/);
   });
 
   it('quantify a measured switch', () => {

@@ -88,10 +88,9 @@ for (const priority of PRIORITIES) {
   out.push(`## Priority: preserve ${priority}`, '');
   out.push('| Strategy | Score | Mean angle error | Mean area error |', '|---|---:|---:|---:|');
   for (const s of strategyRows(rows)) out.push(`| ${s.label} | ${fmt(s.score)} | ${fmt(s.angle, 1)}° | ${pct(s.area)} |`);
-  const agree = rows.filter((r) => r.rules.key === r.measured.key).length;
-
+  out.push('');
   out.push('**By scale level** (mean score; lower is better)', '');
-  out.push('| Level | Zoom | Measured | Best truly fixed projection | Measured usually picks |', '|---|---:|---:|---:|---|---|');
+  out.push('| Level | Zoom | Measured | Best truly fixed projection | Measured usually picks |', '|---|---|---:|---|---|');
   for (const zoom of ZOOMS) {
     const z = rows.filter((r) => r.zoom === zoom);
     const fixed = strategyRows(z).filter((s) => s.label.startsWith('_'))[0];
