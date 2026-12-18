@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildProjection, describe as describeFamily } from '../src/engine/projections.js';
 import { computeView } from '../src/engine/view.js';
-import { resolvePlace } from '../src/data/search.js';
+import { resolvePlace, PLACES } from '../src/data/search.js';
 import { normalize } from '../src/state.js';
 
 const W = 1000;
@@ -96,11 +96,19 @@ describe('search and state', () => {
     expect(resolvePlace('91, 0')).toBeNull();
   });
 
-  it('matches city names exactly, by prefix, then by substring', () => {
-    expect(resolvePlace('paris').label).toBe('Paris');
-    expect(resolvePlace('san').label).toBe('San Diego');
-    expect(resolvePlace('york').label).toBe('New York');
+  it('matches continent names exactly, by prefix, then by substring', () => {
+    expect(resolvePlace('africa')).toMatchObject({ label: 'Africa', zoom: PLACES.Africa[2] });
+    expect(resolvePlace('eur').label).toBe('Europe');
+    expect(resolvePlace('south').label).toBe('South America');
     expect(resolvePlace('atlantis')).toBeNull();
+  });
+
+  it('parses hemisphere-letter coordinates', () => {
+    expect(resolvePlace('17N, 18E')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('32.7°N 117.2°W')).toMatchObject({ lat: 32.7, lon: -117.2 });
+    expect(resolvePlace('18E 17N')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('17N, 18N')).toBeNull();
+    expect(resolvePlace('-17N, 18E')).toBeNull();
   });
 
   it('normalizes state', () => {

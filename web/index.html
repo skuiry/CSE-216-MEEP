@@ -18,7 +18,6 @@
         <strong id="status-projection">…</strong>
         <span id="status-centre"></span>
         <span id="status-context"></span>
-        <span id="status-near"></span>
       </div>
     </header>
 
@@ -45,7 +44,7 @@
               <label class="eyebrow" for="lp-right-lock">Right projection</label>
               <select id="lp-right-lock"><option value="">Automatic (MEEP chooses)</option></select>
               <p class="muted small">Both maps share their geographic centre and zoom. Drag or zoom either map.</p>
-              <table class="distortion"><thead><tr><th>Mean error</th><th>Angles</th><th>Sizes</th></tr></thead><tbody id="lp-split-scores"></tbody></table>
+              <table class="distortion"><thead><tr><th>Mean error</th><th>Angles</th><th>Area</th></tr></thead><tbody id="lp-split-scores"></tbody></table>
               <p class="muted small" id="lp-inspected">Details below refer to the left map.</p>
             </div>
           </section>
@@ -111,16 +110,13 @@
     </section>
 
     <footer class="bar bottom">
-      <select id="city" aria-label="Choose a city">
-        <option value="" selected disabled>Choose a city…</option>
-      </select>
 
       <form id="search" role="search">
         <input
           id="search-input"
           type="search"
-          placeholder="City, country, or lat, lon"
-          aria-label="Search for a city, country or coordinates"
+          placeholder="City, country, continent or coordinates"
+          aria-label="City, country, continent or coordinates"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded="false"
@@ -147,21 +143,31 @@
       <div class="info">
         <button id="info-button" type="button" class="info-button" aria-label="About these controls" aria-expanded="false" aria-controls="info-panel">i</button>
         <div id="info-panel" class="info-panel" role="dialog" aria-label="About these controls" hidden>
-          <h2>The bottom bar</h2>
+          <!-- <h2>The bottom bar</h2> -->
           <dl>
-            <dt>Choose a city</dt>
-            <dd>Jump to one of 32 places, from Svalbard to McMurdo Station.</dd>
             <dt>Search</dt>
             <dd>
-              Any city of 15,000+ people, any country, or coordinates as <code>lat, lon</code> (e.g. <code>32.7, -117.2</code>).
-              Suggestions appear as you type; add a region or country to narrow them (<code>Springfield, IL</code>). A country
-              zooms to fit the whole country.
+              Any city of 15,000+ people, any country, any continent, or coordinates.
+              Suggestions appear as you type. Add a region or country to narrow them down (<code>San Diego, CA</code>).
+              Picking a country zooms to fit the whole country.
+              Coordinates are written as <code>lat, lon</code>, either as:
+              <ul>
+                <li>
+                  plain numbers, e.g. <code>32.7, -117.2</code>
+                  <ul>
+                    <li>North and East are positive</li>
+                    <li>South and West are negative.</li>
+                  </ul>
+                </li>
+                <li>degrees with compass letters, e.g. <code>32.7°N 117.2°W</code> or <code>32.7N, 117.2W</code>.</li>
+              </ul>
+              The continents are Africa, Antarctica, Asia, Europe, North America, Oceania, and South America.
             </dd>
             <dt>Preserve: Shape / Area</dt>
             <dd>
               What the map should keep true. <strong>Shape</strong> favours conformal projections: angles and the outlines of
               small areas stay true, sizes can stretch. <strong>Area</strong> favours equal-area projections: every region keeps
-              its true relative size, shapes can shear.
+              its true relative size, shapes can deform.
             </dd>
             <dt>Choose by: Rules / Measured</dt>
             <dd>
@@ -169,14 +175,14 @@
               <strong>Measured</strong> scores every projection over what is on screen and uses the one that distorts it least.
               Learn mode shows the scores.
             </dd>
-            <dt>draw … ms</dt>
-            <dd>How long the last frame took to draw. Under about 16 ms keeps panning smooth (60 frames per second).</dd>
           </dl>
           <h2>On the map</h2>
           <p>
-            Drag to pan · scroll or double-click to zoom (shift + double-click zooms out) · <kbd>+</kbd> <kbd>−</kbd> and the
-            arrow keys · <kbd>t</kbd> toggles the distortion circles in Learn mode. The page address keeps the current view, so
-            you can share it.
+            Drag the map (or use the keyboard arrow keys) to pan around.
+            To zoom,  either scroll with the mouse, double-click (<kbd>Shift</kbd> + double-click zooms out), press <kbd>+</kbd> / <kbd>−</kbd> on the keyboard,
+            or use the <kbd>+</kbd> <kbd>−</kbd> buttons in the top-right corner of the map.
+            In Learn mode, press <kbd>t</kbd> to show or hide the distortion circles.
+            The page address saves your current view, so you can copy it and share it!
           </p>
           <p class="small">How the rules and distortion scores work: see the <strong>About</strong> tab at the top.</p>
           <h2>Data</h2>

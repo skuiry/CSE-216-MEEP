@@ -343,7 +343,7 @@ export function aboutHtml() {
       <li><strong>Score</strong> = the average over all points of (shape weight × shape error + area weight × area error).
       Lower is better.
         <table class="about-table narrow">
-          <thead><tr><th>Preserve</th><th scope="col">Shape weight</th><th scope="col">Size weight</th></tr></thead>
+          <thead><tr><th>Preserve</th><th scope="col">Shape weight</th><th scope="col">Area weight</th></tr></thead>
           <tbody>
             <tr><th scope="row">Shape</th><td>${WEIGHTS.shape.shape}</td><td>${WEIGHTS.shape.size}</td></tr>
             <tr><th scope="row">Area</th><td>${WEIGHTS.area.shape}</td><td>${WEIGHTS.area.size}</td></tr>

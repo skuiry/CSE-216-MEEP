@@ -185,7 +185,7 @@ function goTo(entry) {
   } else if (entry.kind === 'city') {
     store.set({ lat: entry.lat, lon: entry.lon, zoom: Math.max(s.zoom, 5) });
   } else {
-    store.set({ lat: entry.lat, lon: entry.lon });
+    store.set({ lat: entry.lat, lon: entry.lon, ...(entry.zoom? {zoom: entry.zoom }: {}) });
   }
 }
 const search = createSearch(document.body, { getGazetteer: () => gazetteer, onPick: goTo });
@@ -211,7 +211,7 @@ function onChange(state) {
   leftLabel.hidden = !split;
   recompute();
   requestMaps();
-  controls.update(state, view, gazetteer?.nearest(state.lat, state.lon), rightView);
+  controls.update(state, view, rightView);
   const learn = config(state).panel;
   learnPanel.show(learn);
   if (learn) {
@@ -235,8 +235,7 @@ loadDetail(`${BASE_URL}data/tiles/`, { onLoad: requestMaps })
   .then((d) => {
     detail = d;
     requestMaps();
-    // Then, in the background: the city list (~0.7 MB) and 50m countries for
-    // search, "Near ..." and labels.
+    // Then, in the background: the city list (~0.7 MB) and 50m countries for search.
     return Promise.all([
       fetch(`${BASE_URL}data/cities.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`cities.json: ${r.status}`)))),
       loadCountries50().catch(() => detail.countries()),
@@ -245,7 +244,7 @@ loadDetail(`${BASE_URL}data/tiles/`, { onLoad: requestMaps })
   .then(([cities, countries]) => {
     detail.useCountries(countries);
     gazetteer = createGazetteer(cities, countries);
-    onChange(store.get()); // refresh "Near ..." now that every city is known
+    onChange(store.get());
     search.refresh();
   })
   .catch((err) => {
