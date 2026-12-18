@@ -72,6 +72,9 @@ export function createLearnPanel(root, { store }) {
     const collapsed = panel.classList.toggle('collapsed');
     el.collapse.setAttribute('aria-expanded', String(!collapsed));
     el.collapse.textContent = collapsed ? 'Explain ▸' : 'Hide ◂';
+    // Right edge of the collapsed panel, so the left map's dropdown can sit beside it.
+    const edge = collapsed ? panel.offsetLeft + panel.offsetWidth : 0;
+    panel.parentElement.style.setProperty('--lp-collapsed-edge', `${edge}px`);
   });
 
   let toastTimer = 0;

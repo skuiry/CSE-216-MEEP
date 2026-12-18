@@ -543,6 +543,10 @@ body[data-page='about'] .bar.bottom { display: none; }
 }
 
 /* Comparison mode: two equal, separately rendered map panes. */
+#map {
+  --pane-pad: 10px;
+  --lp-collapsed-edge: 0px;
+}
 #map-panes { position: absolute; inset: 0; display: flex; min-width: 0; }
 .map-pane { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .map-pane[hidden], .pane-label[hidden], #lp-split-options[hidden] { display: none; }
@@ -559,9 +563,10 @@ body[data-page='about'] .bar.bottom { display: none; }
 #map.comparing #learn-panel { width: min(316px, calc(40% - 28px)); }
 #map.comparing:has(#learn-panel.collapsed) #map-panes { left: 0; }
 #map.comparing:has(#learn-panel.collapsed) #learn-panel { width: auto; }
-.pane-label { position: absolute; top: 14px; left: 10px; right: 48px; pointer-events: auto; z-index: 1;
+.pane-label { position: absolute; top: 14px; left: var(--pane-pad); right: var(--pane-pad); pointer-events: auto; z-index: 1;
   background: rgba(255,255,255,.94); padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px;
   font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+#right-label { right: calc(48px + var(--pane-pad)); }
 #lp-right-lock { width: 100%; margin-bottom: 6px; }
 #lp-split-options { margin-top: 8px; }
 #lp-split-scores th { text-align: left; }
@@ -590,8 +595,8 @@ body[data-page='about'] .bar.bottom { display: none; }
 }
 
 /* In collapsed comparison mode, leave the reopen button its own row. */
-#map.comparing:has(#learn-panel.collapsed) .pane-label {
-  top: 58px;
+#map.comparing:has(#learn-panel.collapsed) #left-label {
+  left: calc(var(--lp-collapsed-edge) + var(--pane-pad));
 }
 #learn-panel.collapsed .collapse {
   margin: 6px;
