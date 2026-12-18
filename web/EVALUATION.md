@@ -1,6 +1,6 @@
 # MEEP distortion evaluation
 
-3600 random views (200 per band × zoom level × 2 priorities, seed 1), 1280×760 viewport, 10 candidate projections. Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a 8×5 grid of points in view (lower is better; see src/engine/scoring.js). Scored in 1.4 s.
+3600 random views (200 per band × zoom level × 2 priorities, seed 1), 1280×760 viewport, 10 candidate projections. Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a 8×5 grid of points in view (lower is better; see src/engine/scoring.js). Scored in 1.4 s, plus 3.2 s for 12000 simulated frames.
 
 Bands by |latitude| of the view centre: tropic 0–15°, mid 15–70°, polar 70–89°. Zoom levels: world 0.15–0.26×, hemisphere 0.26–1.05×, continent 1.05–12×.
 
@@ -45,6 +45,23 @@ Catalog projections are re-centred on each view; _italic_ rows are fixed at 0°.
 - **Best on average:** the single projection with the lowest mean score over these views, if you had to use one for all of them.
 - **Mean score of the best per view:** the average of the lowest score in each view, i.e. what MEEP achieves.
 
+**How often the live map shows the lowest-scoring projection**
+
+| Mode | Switch margin | Frames | Shows the lowest | Extra distortion when not (mean / worst) | Switches per 100 frames |
+|---|---:|---:|---:|---:|---:|
+| Use | 0.3% | 6000 | 99.9% | +0.1% / +0.3% | 6.0 |
+| Learn | 0.1% | 6000 | 99.9% | +0.0% / +0.1% | 6.1 |
+
+| Zoom level | Use: shows the lowest | Learn: shows the lowest |
+|---|---:|---:|
+| world | 99.5% of 950 | 99.8% of 950 |
+| hemisphere | 99.8% of 2103 | 99.9% of 2103 |
+| continent | 100.0% of 2947 | 100.0% of 2947 |
+
+- 40 simulated sessions × 150 frames: each frame pans up to 5% of the view and zooms up to ±5%; about 1 frame in 100 jumps to a random view, like a search or a link.
+- **Shows the lowest:** frames where the projection on screen has the lowest score for that view. It can differ because MEEP keeps the current projection until another one beats it by the switch margin.
+- **Extra distortion:** how much higher the shown projection scores than the lowest, in the frames where it is not the lowest.
+
 ## Priority: preserve area
 
 **Average distortion of each projection** (over all views; lower is better)
@@ -85,4 +102,21 @@ Catalog projections are re-centred on each view; _italic_ rows are fixed at 0°.
 - **Most often best / Runner-up:** the projection with the lowest score in the most views of this band and zoom level (share of the views in brackets), and the one with the next most.
 - **Best on average:** the single projection with the lowest mean score over these views, if you had to use one for all of them.
 - **Mean score of the best per view:** the average of the lowest score in each view, i.e. what MEEP achieves.
+
+**How often the live map shows the lowest-scoring projection**
+
+| Mode | Switch margin | Frames | Shows the lowest | Extra distortion when not (mean / worst) | Switches per 100 frames |
+|---|---:|---:|---:|---:|---:|
+| Use | 0.3% | 6000 | 99.8% | +0.1% / +0.3% | 3.6 |
+| Learn | 0.1% | 6000 | 99.9% | +0.0% / +0.1% | 3.7 |
+
+| Zoom level | Use: shows the lowest | Learn: shows the lowest |
+|---|---:|---:|
+| world | 98.5% of 598 | 99.3% of 598 |
+| hemisphere | 99.7% of 1878 | 99.9% of 1878 |
+| continent | 100.0% of 3524 | 100.0% of 3524 |
+
+- 40 simulated sessions × 150 frames: each frame pans up to 5% of the view and zooms up to ±5%; about 1 frame in 100 jumps to a random view, like a search or a link.
+- **Shows the lowest:** frames where the projection on screen has the lowest score for that view. It can differ because MEEP keeps the current projection until another one beats it by the switch margin.
+- **Extra distortion:** how much higher the shown projection scores than the lowest, in the frames where it is not the lowest.
 

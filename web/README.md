@@ -19,7 +19,7 @@ Other commands:
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the static site into `dist/` (any static host can serve it, e.g. GitHub Pages) |
 | `npm run preview` | Serves the built `dist/` locally |
-| `npm run evaluate` | Scores selection strategy over 3600 random views and prints a report (`-- --out EVALUATION.md` saves it) |
+| `npm run evaluate` | Scores every projection over 3600 random views, and checks how often the live map shows the lowest-scoring one; prints a report (`-- --out EVALUATION.md` saves it) |
 | `npm run build:tiles` | Rebuilds the map tiles in `public/data/tiles/` from world-atlas (about 10 s) |
 | `npm run build:cities -- <folder>` | Rebuilds `public/data/cities.json` from GeoNames files downloaded into `<folder>` (see below) |
 
@@ -54,9 +54,13 @@ How a view is scored:
 3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
 4. The score weights the preserved property fully and the other at 0.35.
 
-MEEP only switches when another projection is clearly better: 0.3% in Use mode, 0.1% in Learn, and always by a visible amount.
+MEEP only switches when another projection is clearly better: 0.3% in Use mode, 0.1% in Learn. The small margin only stops the map flipping between two projections that are practically tied.
 
 ### Evaluation (`npm run evaluate`, full report in [EVALUATION.md](EVALUATION.md))
+- **Adapting beats any single projection:** the lowest score per view averages 0.074 (shape) and 0.073 (area), against 0.123 for the best single projection (Mercator) and 0.109 (Albers).
+- **What each view favours:** for shape, Mercator at world zoom, the Lambert conformal conic at hemisphere zoom, and the conic or Stereographic closer in. For area, Equal Earth or Lambert cylindrical, then Albers, then Lambert azimuthal.
+- **The live map shows the lowest-scoring projection in 99.8–99.9% of frames** in simulated sessions, about 6 switches per 100 frames. With the old 15% margin it was 95%.
+- **Never chosen:** Robinson, and the two polar projections. The view-centred azimuthals always do at least as well as the polar ones.
 
 ## Map detail, search and labels
 

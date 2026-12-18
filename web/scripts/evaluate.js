@@ -12,16 +12,23 @@
 // Reports, per priority:
 //   - each projection's mean distortion, and the mean of the per-view minimum
 //   - which projections each band and zoom level favour
+//   - how often the live map actually shows the lowest-scoring projection.
+//     The live map keeps the current projection unless another one beats it by
+//     the mode's scoreMargin, so this replays random sessions (pans, zooms and
+//     the odd jump, frame by frame) through selectMeasured for each mode.
 //
 //   node scripts/evaluate.js                     (or: npm run evaluate)
 //   node scripts/evaluate.js --out FILE          also write the report to FILE
 //   node scripts/evaluate.js --per-cell N        views per band x level cell (default 200)
+//   node scripts/evaluate.js --sessions N        simulated sessions per priority (default 40)
+//   node scripts/evaluate.js --steps N           frames per session (default 150)
 //   node scripts/evaluate.js --seed S            random seed (default 1)
 
 import { writeFileSync } from 'node:fs';
 import { BASE, LEVEL_NAMES, band, zoomLevel } from '../src/engine/bands.js';
 import { CATALOG, buildProjection, catalogFamily } from '../src/engine/projections.js';
-import { SAMPLE_GRID, sampleGround, scoreCandidates, scoreProjection } from '../src/engine/scoring.js';
+import { SAMPLE_GRID, sampleGround, scoreCandidates, scoreProjection, selectMeasured } from '../src/engine/scoring.js';
+import { MODES } from '../src/modes.js';
 import { ZOOM_MAX, ZOOM_MIN } from '../src/state.js';
 
 const W = 1280;
@@ -34,6 +41,8 @@ const arg = (name, fallback) => {
   return i > 0 ? Number(process.argv[i + 1]) : fallback;
 };
 const PER_CELL = arg('--per-cell', 200);
+const SESSIONS = arg('--sessions', 40);
+const STEPS = arg('--steps', 150);
 const SEED = arg('--seed', 1);
 
 // Small seeded PRNG (mulberry32), so a report can be reproduced exactly.
@@ -112,7 +121,62 @@ const results = views.map((v) => {
 });
 const ms = performance.now() - t0;
 
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length; // Infinity if any value is
+// --- Live selection: does the map show the lowest-scoring projection? -------
+//
+// A session starts at a random view and moves a little each frame, like a user
+// dragging and scrolling: a pan of up to 5% of the view width and a zoom of up
+// to ±5%. About 1 frame in 100 jumps to a random view (a search or a link).
+// Each mode keeps its own current projection, exactly as main.js does, and
+// selectMeasured decides with that mode's scoreMargin.
+
+const walkRnd = mulberry32(SEED + 1); // separate stream: the views above stay the same
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const DEG_ACROSS_AT_ZOOM_1 = 7000 / 111.2; // zoom 1 = 7,000 km across (bands.js)
+
+function randomStart() {
+  const s = 2 * walkRnd() - 1; // uniform by area over the globe
+  return {
+    lat: clamp(Math.asin(s) / rad, -LAT_MAX, LAT_MAX),
+    lon: walkRnd() * 360 - 180,
+    zoom: Math.exp(Math.log(ZOOM_MIN) + walkRnd() * (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN))),
+  };
+}
+
+function step(v) {
+  if (walkRnd() < 0.01) return randomStart();
+  const across = DEG_ACROSS_AT_ZOOM_1 / v.zoom; // degrees of latitude across the view
+  const dLat = (walkRnd() - 0.5) * 0.1 * across;
+  const dLon = ((walkRnd() - 0.5) * 0.1 * across) / Math.max(0.05, Math.cos(v.lat * rad));
+  return {
+    lat: clamp(v.lat + dLat, -LAT_MAX, LAT_MAX),
+    lon: ((v.lon + dLon + 540) % 360) - 180,
+    zoom: clamp(v.zoom * Math.exp((walkRnd() - 0.5) * 0.1), ZOOM_MIN, ZOOM_MAX),
+  };
+}
+
+const modeNames = Object.keys(MODES);
+const live = []; // one entry per priority x mode x frame
+const t1 = performance.now();
+for (const priority of PRIORITIES) {
+  for (let s = 0; s < SESSIONS; s++) {
+    let v = randomStart();
+    const current = Object.fromEntries(modeNames.map((m) => [m, null])); // each mode's current pick
+    for (let i = 0; i < STEPS; i++) {
+      if (i > 0) v = step(v);
+      const scores = scoreCandidates({ ...v, priority }, W, H);
+      for (const mode of modeNames) {
+        const prev = current[mode];
+        const picked = selectMeasured(scores, prev?.family ?? null, MODES[mode].scoreMargin);
+        const switched = prev !== null && picked.key !== prev.key;
+        live.push({ priority, mode, level: zoomLevel(v.zoom), best: scores[0], picked, switched });
+        current[mode] = picked;
+      }
+    }
+  }
+}
+const liveMs = performance.now() - t1;
+
+const mean =(xs) => xs.reduce((a, b) => a + b, 0) / xs.length; // Infinity if any value is
 const fmt = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : '∞');
 const pct = (x) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '∞');
 const short = (name) => name.replace(/\s*\(.*\)/, '');
@@ -156,6 +220,24 @@ function lowestMean(rows) {
   )[0];
 }
 
+/** The shown projection is the lowest, or exactly ties it. */
+const isLowest = (f) => f.picked.key === f.best.key || f.picked.score === f.best.score;
+
+/** Table cells for one mode: margin, frames, share showing the lowest, extra distortion, switch rate. */
+function liveRow(frames, margin) {
+  const notLowest = frames.filter((f) => !isLowest(f));
+  const extra = notLowest.map((f) => f.picked.score / f.best.score - 1).filter(Number.isFinite);
+  const extraText = extra.length ? `+${pct(mean(extra))} / +${pct(Math.max(...extra))}` : '—';
+  const switches = frames.filter((f) => f.switched).length;
+  return [
+    `${Number((margin * 100).toFixed(2))}%`,
+    frames.length,
+    pct((frames.length - notLowest.length) / frames.length),
+    extraText,
+    ((switches / frames.length) * 100).toFixed(1),
+  ].join(' | ');
+}
+
 const zoomText = ([lo, hi]) => `${Number(lo.toFixed(2))}–${Number(hi.toFixed(2))}×`;
 
 const out = [];
@@ -164,7 +246,8 @@ out.push(
   `${views.length} random views (${PER_CELL} per band × zoom level × ${PRIORITIES.length} priorities, seed ${SEED}), ` +
     `${W}×${H} viewport, ${CATALOG.length} candidate projections. ` +
     `Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a ${SAMPLE_GRID.join('×')} grid of points in view ` +
-    `(lower is better; see src/engine/scoring.js). Scored in ${(ms / 1000).toFixed(1)} s.`,
+    `(lower is better; see src/engine/scoring.js). Scored in ${(ms / 1000).toFixed(1)} s, ` +
+    `plus ${(liveMs / 1000).toFixed(1)} s for ${SESSIONS * STEPS * PRIORITIES.length} simulated frames.`,
   '',
   `Bands by |latitude| of the view centre: ${Object.entries(BANDS).map(([b, [lo, hi]]) => `${b} ${lo}–${hi}°`).join(', ')}. ` +
     `Zoom levels: ${Object.entries(LEVELS).map(([l, r]) => `${LEVEL_NAMES[l]} ${zoomText(r)}`).join(', ')}.`,
@@ -203,6 +286,34 @@ for (const priority of PRIORITIES) {
       '(share of the views in brackets), and the one with the next most.',
     '- **Best on average:** the single projection with the lowest mean score over these views, if you had to use one for all of them.',
     '- **Mean score of the best per view:** the average of the lowest score in each view, i.e. what MEEP achieves.',
+    '',
+  );
+
+  out.push('**How often the live map shows the lowest-scoring projection**', '');
+  out.push(
+    '| Mode | Switch margin | Frames | Shows the lowest | Extra distortion when not (mean / worst) | Switches per 100 frames |',
+    '|---|---:|---:|---:|---:|---:|',
+  );
+  for (const mode of modeNames) {
+    const frames = live.filter((f) => f.priority === priority && f.mode === mode);
+    out.push(`| ${MODES[mode].label} | ${liveRow(frames, MODES[mode].scoreMargin)} |`);
+  }
+  out.push('', '| Zoom level | ' + modeNames.map((m) => `${MODES[m].label}: shows the lowest`).join(' | ') + ' |');
+  out.push('|---|' + modeNames.map(() => '---:').join('|') + '|');
+  for (const l of Object.keys(LEVELS)) {
+    const cells = modeNames.map((m) => {
+      const frames = live.filter((f) => f.priority === priority && f.mode === m && f.level === l);
+      return frames.length ? `${pct(frames.filter(isLowest).length / frames.length)} of ${frames.length}` : '—';
+    });
+    out.push(`| ${LEVEL_NAMES[l]} | ${cells.join(' | ')} |`);
+  }
+  out.push(
+    '',
+    `- ${SESSIONS} simulated sessions × ${STEPS} frames: each frame pans up to 5% of the view and zooms up to ±5%; ` +
+      'about 1 frame in 100 jumps to a random view, like a search or a link.',
+    '- **Shows the lowest:** frames where the projection on screen has the lowest score for that view. ' +
+      'It can differ because MEEP keeps the current projection until another one beats it by the switch margin.',
+    '- **Extra distortion:** how much higher the shown projection scores than the lowest, in the frames where it is not the lowest.',
     '',
   );
 }
