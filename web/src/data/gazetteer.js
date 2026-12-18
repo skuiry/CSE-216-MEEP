@@ -3,7 +3,7 @@
 // prototype's preset continents.
 // Powers search-as-you-type and city labels.
 
-import { PLACES } from './search.js';
+import { PLACES, parseCoords } from './search.js';
 
 /** Lowercase, strip accents and unify apostrophes: "São Paulo" -> "sao paulo". */
 export const fold = (s) =>
@@ -41,7 +41,6 @@ const COUNTRY_ALIASES = {
 const KIND_ORDER = { country: 0, place: 1, city: 2 };
 const CAPITAL_BOOST = 4;
 const MAX_RESULTS = 8;
-const COORDS = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/;
 
 const fmtCoord = (lat, lon) =>
   `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}°${lon < 0 ? 'W' : 'E'}`;
@@ -115,12 +114,8 @@ export function createGazetteer(data, countries = null) {
      * country" (e.g. "Springfield, IL") and "lat, lon".
      */
     search(text, limit = MAX_RESULTS) {
-      const m = text.match(COORDS);
-      if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) {
-        const lat = Number(m[1]);
-        const lon = Number(m[2]);
-        return [{ kind: 'coords', name: fmtCoord(lat, lon), detail: 'Coordinates', lat, lon }];
-      }
+      const m = parseCoords(text);
+      if (m) return [{ kind: 'coords', name: fmtCoord(m.lat, m.lon), detail: 'Coordinates', lat: m.lat, lon: m.lon }];
       const [head, ...rest] = text.split(',');
       const q = fold(head);
       const qual = fold(rest.join(','));

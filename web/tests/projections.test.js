@@ -103,6 +103,14 @@ describe('search and state', () => {
     expect(resolvePlace('atlantis')).toBeNull();
   });
 
+  it('parses hemisphere-letter coordinates', () => {
+    expect(resolvePlace('17N, 18E')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('32.7°N 117.2°W')).toMatchObject({ lat: 32.7, lon: -117.2 });
+    expect(resolvePlace('18E 17N')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('17N, 18N')).toBeNull();
+    expect(resolvePlace('-17N, 18E')).toBeNull();
+  });
+
   it('normalizes state', () => {
     expect(normalize({ lat: 95, lon: 190, zoom: 99, priority: 'x' })).toMatchObject({
       lat: 89, lon: -170, zoom: 12, priority: 'shape',

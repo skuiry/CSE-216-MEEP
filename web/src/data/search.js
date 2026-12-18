@@ -13,7 +13,32 @@ export const PLACES = {
 
 export const CITY_NAMES = Object.keys(PLACES).sort();
 
-const COORDS = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/;
+const SIGNED = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/;
+const HEMI = /^\s*(\d+(?:\.\d+)?)\s*°?\s*([nsew])\s*[,\s]?\s*(\d+(?:\.\d+)?)\s*°?\s*([nsew])\s*$/i;
+
+export function parseCoords(text) {
+  let lat, lon, m;
+  if ((m = text.match(SIGNED))){ // Signed version of lon/lat
+    lat = Number(m[1]);
+    lon = Number(m[2]);
+  } else if ((m = text.match(HEMI))) {
+    for (const [num, h] of [[m[1], m[2]], [m[3], m[4]]]) {
+      const v = Number(num);
+      const H = h.toUpperCase();
+      if (H === 'N' || H === 'S') {
+        if (lat !== undefined) return null; //two latitudes
+        lat = H === 'S' ? -v : v;
+      } else {
+        if (lon !== undefined) return null;
+        lon = H === 'W' ? -v : v;
+      }
+    }
+  } else{
+    return null;
+  }
+  if ( Math.abs(lat) > 90 || Math.abs(lon) > 180 ) return null;
+  return { lat, lon };
+}
 
 /**
  * Resolve free text to a place: "lat, lon", an exact city name, a prefix,
@@ -23,12 +48,8 @@ export function resolvePlace(text) {
   const query = text.trim().toLowerCase();
   if (!query) return null;
 
-  const m = query.match(COORDS);
-  if (m) {
-    const lat = Number(m[1]);
-    const lon = Number(m[2]);
-    if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return { lat, lon, label: `${lat}, ${lon}` };
-  }
+  const m = parseCoords(query);
+  if (m) return { lat: m.lat, lon: m.lon, label: `${m.lat}, ${m.lon}` };
 
   const names = CITY_NAMES.map((n) => [n.toLowerCase(), n]);
   const hit =
