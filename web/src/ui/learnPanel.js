@@ -5,6 +5,7 @@ import { CATALOG } from '../engine/projections.js';
 import { lockedText, measuredText } from '../engine/explain.js';
 import { familyKey } from '../engine/scoring.js';
 import { tissotGrid } from '../render/layers/tissot.js';
+import { HEATMAP_LEGENDS } from '../render/layers/heatmap.js';
 
 export function createLearnPanel(root, { store }) {
   const $ = (sel) => root.querySelector(sel);
@@ -21,9 +22,22 @@ export function createLearnPanel(root, { store }) {
     cursorArea: $('#lp-cursor-area'),
     cursorAngle: $('#lp-cursor-angle'),
     cursorWhere: $('#lp-cursor-where'),
+    heatmap: $('#lp-heatmap'),
+    heatmapOptions: $('#lp-heatmap-options'),
+    heatmapGradient: $('#lp-heatmap-gradient'),
+    heatmapTicks: $('#lp-heatmap-ticks'),
+    heatmapNote: $('#lp-heatmap-note'),
+    heatmapTabs: root.querySelectorAll('[data-heatmap]'),
     tissot: $('#lp-tissot'),
     tissotNote: $('#lp-tissot-note'),
     lock: $('#lp-lock'),
+    split: $('#lp-split'),
+    rightLock: $('#lp-right-lock'),
+    leftPaneLock: $('#left-projection-select'),
+    rightPaneLock: $('#right-projection-select'),
+    splitOptions: $('#lp-split-options'),
+    splitScores: $('#lp-split-scores'),
+    lockLabel: $('#lp-lock-label'),
     collapse: $('#lp-collapse'),
     scores: $('#lp-scores'),
   };
@@ -37,16 +51,29 @@ export function createLearnPanel(root, { store }) {
       group.append(new Option(entry.name.replace(/\s*\(.*\)/, ''), entry.key));
     }
     el.lock.append(group);
+    el.rightLock.append(group.cloneNode(true));
+    el.leftPaneLock.append(group.cloneNode(true));
+    el.rightPaneLock.append(group.cloneNode(true));
   }
   el.lock.addEventListener('change', () => {
     store.set({ lock: el.lock.value || null });
     el.lock.blur();
   });
+  el.split.addEventListener('change', () => store.set({ split: el.split.checked }));
+  el.rightLock.addEventListener('change', () => { store.set({ rightLock: el.rightLock.value || null }); el.rightLock.blur(); });
+  for (const [menu, key] of [[el.leftPaneLock, 'lock'], [el.rightPaneLock, 'rightLock']]) {
+    menu.addEventListener('change', () => store.set({ [key]: menu.value || null }));
+  }
+  el.heatmap.addEventListener('change', () => store.set({ heatmap: el.heatmap.checked }));
+  for (const tab of el.heatmapTabs) tab.addEventListener('click', () => store.set({ heatmapMetric: tab.dataset.heatmap }));
   el.tissot.addEventListener('change', () => store.set({ tissot: el.tissot.checked }));
   el.collapse.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');
     el.collapse.setAttribute('aria-expanded', String(!collapsed));
     el.collapse.textContent = collapsed ? 'Explain ▸' : 'Hide ◂';
+    // Right edge of the collapsed panel, so the left map's dropdown can sit beside it.
+    const edge = collapsed ? panel.offsetLeft + panel.offsetWidth : 0;
+    panel.parentElement.style.setProperty('--lp-collapsed-edge', `${edge}px`);
   });
 
   let toastTimer = 0;
@@ -57,7 +84,7 @@ export function createLearnPanel(root, { store }) {
       if (!visible) toast.classList.remove('visible');
     },
 
-    update(state, view, mode, lastSwitch) {
+    update(state, view, mode, lastSwitch, rightView = null) {
       const { family, source, scores } = view;
       const shortName = view.name.replace(/\s*\(.*\)/, '');
       const currentKey = familyKey(family);
@@ -84,9 +111,40 @@ export function createLearnPanel(root, { store }) {
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
+      el.heatmap.checked = state.heatmap;
+      el.heatmapOptions.hidden = !state.heatmap;
+      for (const tab of el.heatmapTabs) tab.setAttribute('aria-pressed', String(tab.dataset.heatmap === state.heatmapMetric));
+      const legend = HEATMAP_LEGENDS[state.heatmapMetric];
+      el.heatmapGradient.style.background = `linear-gradient(to right, ${legend.colors.join(', ')})`;
+      if (el.heatmapTicks.dataset.metric !== state.heatmapMetric) {
+        el.heatmapTicks.replaceChildren(...legend.ticks.map((tick) => Object.assign(document.createElement('span'), { textContent: tick })));
+        el.heatmapTicks.dataset.metric = state.heatmapMetric;
+      }
+      el.heatmapNote.textContent = legend.note;
       el.tissot.checked = state.tissot;
       el.tissotNote.textContent = `Every circle is ${Math.round(tissotGrid(state.zoom).radiusKm * 2)} km across on the ground.`;
       el.lock.value = view.locked ? state.lock : '';
+      el.split.checked = state.split;
+      el.splitOptions.hidden = !state.split;
+      el.lockLabel.textContent = state.split ? 'Left projection' : 'Lock a projection';
+      el.rightLock.value = state.rightLock ?? '';
+      if (rightView) {
+        for (const [menu, v, lock] of [[el.leftPaneLock, view, state.lock], [el.rightPaneLock, rightView, state.rightLock]]) {
+          const name = v.name.replace(/\s*\(.*\)/, '');
+          const autoLabel = v.locked ? 'Automatic (MEEP chooses)' : `MEEP automatic · ${name}`;
+          if (menu.options[0].textContent !== autoLabel) menu.options[0].textContent = autoLabel;
+          const value = v.locked ? lock : '';
+          if (menu.value !== value) menu.value = value;
+        }
+        el.splitScores.replaceChildren(...[view, rightView].map((v, i) => {
+          const score = v.scores?.find(s => s.key === familyKey(v.family));
+          const row = document.createElement('tr');
+          for (const [j, value] of [i ? 'Right' : 'Left', score ? `${score.angle.toFixed(1)}°` : '—', score && Number.isFinite(score.area) ? `${(score.area * 100).toFixed(1)}%` : '—'].entries()) {
+            const cell = document.createElement(j ? 'td' : 'th'); cell.textContent = value; row.append(cell);
+          }
+          return row;
+        }));
+      }
     },
 
     /** Distortion at the map centre and under the cursor (null = cursor off map). */

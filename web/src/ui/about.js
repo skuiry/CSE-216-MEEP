@@ -221,15 +221,15 @@ export function aboutHtml() {
       <li><strong>Measure the ellipse</strong> (<var>a</var>, <var>b</var>) at each point, as above.</li>
       <li><strong>Shape error</strong> at a point:
         <div class="formula">ln(<var>a</var> / <var>b</var>) <span class="muted">(0 when angles are true)</span></div></li>
-      <li><strong>Size error</strong> at a point:
+      <li><strong>Area error</strong> at a point:
         <div class="formula">| ln(<var>a</var> · <var>b</var> / <var>G</var>²) | <span class="muted">(0 when every point is scaled
         alike)</span></div>
         <var>G</var> is the typical scale over the view (the geometric mean). Dividing by it means the score measures how
         unevenly sizes vary across the view, not the zoom itself.</li>
-      <li><strong>Score</strong> = the average over all points of (shape weight × shape error + size weight × size error).
+      <li><strong>Score</strong> = the average over all points of (shape weight × shape error + area weight × area error).
       Lower is better.
         <table class="about-table narrow">
-          <thead><tr><th>Preserve</th><th scope="col">Shape weight</th><th scope="col">Size weight</th></tr></thead>
+          <thead><tr><th>Preserve</th><th scope="col">Shape weight</th><th scope="col">Area weight</th></tr></thead>
           <tbody>
             <tr><th scope="row">Shape</th><td>${WEIGHTS.shape.shape}</td><td>${WEIGHTS.shape.size}</td></tr>
             <tr><th scope="row">Area</th><td>${WEIGHTS.area.shape}</td><td>${WEIGHTS.area.size}</td></tr>

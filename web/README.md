@@ -27,7 +27,7 @@ Other commands:
 
 ## Two modes
 
-Switch with **Use / Learn** at the top. The **About** tab next to them explains twhat each projection is good for and how distortion is measured. Its thresholds, weights and example numbers are read from the engine code, so they always match the map (`src/ui/about.js`). Both run the same engine with different settings in `src/modes.js`.
+Switch with **Use / Learn** at the top. The **About** tab next to them explains what each projection is good for and how distortion is measured. Its weights, margins, and example numbers are read from the engine code, so they always match the map (`src/ui/about.js`). Both run the same engine with different settings in `src/modes.js`.
 
 | | Use | Learn |
 |---|---|---|
@@ -43,7 +43,7 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 - **Distortion circles:** identical circles on the ground (Tissot's indicatrices). A stretched circle means shapes are distorted there; a bigger or smaller one means areas are. The grid spacing adapts to the zoom.
 - **How all 10 score in this view:** a leaderboard of measured distortion for every projection, with the current, best, choice highlighted.
 - **Lock a projection:** fix any of the 10 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
-
+- **Compare two projections:** tick it under the projection lock to split the map into two panes. Choose a fixed projection or **Automatic (MEEP chooses)** for each pane, in the panel or in the dropdown above each map; both stay in sync. Both panes share the same centre and zoom, so dragging or zooming either one moves both. The priority setting applies to automatic panes, and the distortion circles and heatmap show on both. The mean-error table compares the two panes; the rest of the panel describes the left map. The comparison is part of the Learn-mode link.
 ## MEEP Projection Distortion Calculation
 
 - **Measured:** score all supported projections over what's on screen and use the one with the least distortion (`src/engine/scoring.js`).
@@ -51,7 +51,7 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 How a view is scored:
 1. Take an 8×5 grid of ground points covering the viewport. The same points are used for every candidate.
 2. At each point, measure the distortion ellipse.
-3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
+3. Shape error is `ln(a/b)`, which is 0 for true angles. Area-scale error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
 4. The score weights the preserved property fully and the other at 0.35.
 
 MEEP switches when another projection scores lower: at least by 0.3% in Use mode or 0.1% in Learn. The small margin only stops the map flipping between two projections that are practically tied.

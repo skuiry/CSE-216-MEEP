@@ -168,6 +168,7 @@ button[type='submit'] { cursor: pointer; }
 
 /* --- learn panel ---------------------------------------------------------- */
 #learn-panel {
+  z-index: 3; /* Keep the Learn controls above the map overlays. */
   --seg: #e3e8e9;
   --seg-current: #3b7c87;
   position: absolute;
@@ -383,6 +384,8 @@ table.scores .pick {
 .info-panel dt { font-weight: 600; }
 .info-panel dd { margin: 0 0 8px; }
 .info-panel p { margin: 0; }
+.info-panel ul { margin: 4px 0; padding-left: 18px; }
+.info-panel li + li { margin-top: 2px; }
 .info-panel code {
   white-space: nowrap;
   font: 12px ui-monospace, monospace;
@@ -393,7 +396,14 @@ table.scores .pick {
 
 /* --- search suggestions --------------------------------------------------- */
 #search { position: relative; }
-#search-input { width: 220px; }
+#search-input { width: 300px; }
+#search-input {
+  padding-left: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d6b6f' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 8px center;
+  background-size: 14px 14px;
+}
 #search-list {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -525,3 +535,72 @@ body[data-page='about'] .bar.bottom { display: none; }
   .about-toc { position: static; }
   .two-col { grid-template-columns: 1fr; }
 }
+
+/* Comparison mode: two equal, separately rendered map panes. */
+#map {
+  --pane-pad: 10px;
+  --lp-collapsed-edge: 0px;
+}
+#map-panes { position: absolute; inset: 0; display: flex; min-width: 0; }
+.map-pane { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
+.map-pane[hidden], .pane-label[hidden], #lp-split-options[hidden] { display: none; }
+#map-panes.split #right-pane::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: #3d5056;
+  pointer-events: none;
+  z-index: 2;
+}
+#map.comparing #map-panes { left: min(344px, 40%); }
+#map.comparing #learn-panel { width: min(316px, calc(40% - 28px)); }
+#map.comparing:has(#learn-panel.collapsed) #map-panes { left: 0; }
+#map.comparing:has(#learn-panel.collapsed) #learn-panel { width: auto; }
+.pane-label { position: absolute; top: 14px; left: var(--pane-pad); right: var(--pane-pad); pointer-events: auto; z-index: 1;
+  background: rgba(255,255,255,.94); padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px;
+  font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+#right-label { right: calc(48px + var(--pane-pad)); }
+#lp-right-lock { width: 100%; margin-bottom: 6px; }
+#lp-split-options { margin-top: 8px; }
+#lp-split-scores th { text-align: left; }
+
+/* Interactive projection selectors above the comparison canvases. */
+.pane-label:not([hidden]) { display: flex; align-items: center; gap: 6px; }
+.pane-label select { flex: 1; min-width: 0; width: 100%; font-weight: 500; }
+.pane-label label { flex-shrink: 0; }
+
+/* Keep projection-switch notifications clear of the comparison dropdowns. */
+#map.comparing #toast {
+  top: auto;
+  bottom: 14px;
+  left: calc(min(344px, 40%) + 10px);
+  right: 10px;
+  width: max-content;
+  max-width: min(560px, calc(100% - min(344px, 40%) - 20px));
+  margin-inline: auto;
+  transform: translateY(8px);
+  z-index: 2;
+}
+#map.comparing #toast.visible { transform: translateY(0); }
+#map.comparing:has(#learn-panel.collapsed) #toast {
+  left: 10px;
+  max-width: min(560px, calc(100% - 20px));
+}
+
+/* Collapsed: put the left dropdown just right of the "Explain ▸" button, on the same row. */
+#map.comparing:has(#learn-panel.collapsed) #left-label {
+  left: calc(var(--lp-collapsed-edge) + var(--pane-pad));
+}
+#learn-panel.collapsed .collapse {
+  margin: 6px;
+  white-space: nowrap;
+}
+
+/* Learn-mode distortion heatmap controls */
+#lp-heatmap-options[hidden] { display: none; }
+.heatmap-tabs { display: flex; gap: 4px; margin: 8px 0; }
+.heatmap-tabs button { flex: 1; border: 1px solid #a9b8bc; border-radius: 5px; padding: 5px; background: #fff; color: #263a40; cursor: pointer; font: inherit; }
+.heatmap-tabs button[aria-pressed="true"] { background: #315c68; color: white; border-color: #315c68; }
+.heatmap-gradient { height: 12px; border-radius: 3px; border: 1px solid #a9b8bc; }
+.heatmap-ticks { display: flex; justify-content: space-between; font-size: 11px; margin-top: 3px; }

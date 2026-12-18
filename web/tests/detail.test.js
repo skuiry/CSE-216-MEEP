@@ -12,6 +12,8 @@ import { DETAIL_LEVELS, detailLevel } from '../src/data/loader.js';
 import { createGazetteer, fold } from '../src/data/gazetteer.js';
 import { fitFeature, mainPolygons } from '../src/engine/fit.js';
 import { countryLabels, minPopulation, placeLabels } from '../src/render/layers/labels.js';
+import { PLACES } from '../src/data/search.js';
+
 
 const require = createRequire(import.meta.url);
 const atlas = (name) => JSON.parse(readFileSync(require.resolve(`world-atlas/${name}`), 'utf8'));
@@ -160,7 +162,8 @@ describe('gazetteer search', () => {
 
   it('knows ~34,000 cities plus countries and preset places', () => {
     expect(gazetteer.cityCount).toBeGreaterThan(30000);
-    expect(gazetteer.search('mcmurdo')[0].name).toBe('McMurdo Station');
+    expect(top('asia')).toMatchObject({ kind: 'place', name: 'Asia', zoom: PLACES.Asia[2] });
+    expect(top('afr').name).toBe('Africa');
   });
 
   it('ranks exact names first, then prefixes, bigger places first', () => {
@@ -204,28 +207,6 @@ describe('gazetteer search', () => {
     for (const q of ['s', 'sa', 'san', 'san d', 'san di', 'new', 'york', 'lon', 'spring']) gazetteer.search(q);
     // ~3 ms per query locally; generous so a slow CI machine does not flake.
     expect((performance.now() - t0) / 9).toBeLessThan(50);
-  });
-});
-
-describe('nearest place', () => {
-  it('finds the closest city anywhere', () => {
-    expect(gazetteer.nearest(32.72, -117.16)).toMatchObject({ name: 'San Diego' });
-    expect(gazetteer.nearest(48.86, 2.35).name).toBe('Paris');
-    expect(gazetteer.nearest(-77.85, 166.67).name).toBe('McMurdo Station');
-    const ocean = gazetteer.nearest(-30, -130); // South Pacific
-    expect(ocean.km).toBeGreaterThan(300);
-  });
-
-  it('agrees with a brute-force search', () => {
-    const rad = Math.PI / 180;
-    for (const [lat, lon] of [[10, 10], [-45, 170], [70, -150], [0.5, -179.9], [55, 90]]) {
-      let best = Infinity;
-      for (const c of gazetteer.cities) {
-        const a = Math.sin(((c.lat - lat) * rad) / 2) ** 2 + Math.cos(lat * rad) * Math.cos(c.lat * rad) * Math.sin(((c.lon - lon) * rad) / 2) ** 2;
-        best = Math.min(best, 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a))));
-      }
-      expect(gazetteer.nearest(lat, lon).km).toBeLessThanOrEqual(best + 1e-6);
-    }
   });
 });
 
