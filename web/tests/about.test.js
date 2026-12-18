@@ -30,7 +30,7 @@ describe('About page', () => {
 
   it('shows the margins and weights the code uses', () => {
     const html = aboutHtml();
-    expect(html).toContain(`${Math.round(MODES.use.scoreMargin * 100)}% lower`);
+    expect(html).toContain(`${Number(MODES.use.scoreMargin * 100).toFixed(1)}%`);
     expect(html).toContain('×4.00'); // Mercator at 60°, measured live
     expect(Math.round(kmAcross(1))).toBe(7000);
     expect(Math.round(kmAcross(2))).toBe(3500);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MIN_VISIBLE_GAIN,
   familyKey,
   sampleGround,
   scoreCandidates,
@@ -70,7 +69,7 @@ describe('scoreCandidates', () => {
     expect(keyOf(polar, 'shape/polar').score * 5).toBeLessThan(keyOf(polar, 'shape/tropic').score);
     // Zoomed in, the view-centred azimuthal is essentially distortion-free.
     const local = scoreCandidates(view(20, 80, 8, 'area'), W, H);
-    expect(keyOf(local, 'area/overview').score).toBeLessThan(MIN_VISIBLE_GAIN);
+    expect(keyOf(local, 'area/overview').score).toBeLessThan(0.003); // essentially distortion-free
   });
 
   it('returns every candidate, best first', () => {
@@ -99,12 +98,12 @@ describe('selectMeasured', () => {
     expect(selectMeasured(list, fam(), 0.05).key).toBe('a'); // margin 5%: switch
   });
 
-  it('never switches for an invisible gain', () => {
+  it('switches for a relative gain even when every score is tiny', () => {
     const tiny = [
       { key: 'a', score: 0.0001 },
       { key: 'shape/mid', score: 0.0009 },
     ];
-    expect(selectMeasured(tiny, fam(), 0.05).key).toBe('shape/mid');
+    expect(selectMeasured(tiny, fam(), 0.05).key).toBe('a');
   });
 });
 

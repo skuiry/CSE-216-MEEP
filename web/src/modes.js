@@ -6,7 +6,7 @@ export const MODES = {
   use: {
     label: 'Use',
     transitionMs: 220, // quick morph, just enough to avoid a jarring jump
-    scoreMargin: 0.15, //switch only for a 15% lower distortion score
+    scoreMargin: 0.003, //switch only for a 0.3% lower distortion score
     layers: { graticule: true, borders: true, tissot: false, labels: true },
     panel: false, // no why-panel, no lock, no switch announcements
   },
@@ -14,7 +14,7 @@ export const MODES = {
   learn: {
     label: 'Learn',
     transitionMs: 900, // slow enough to watch the shapes morph
-    scoreMargin: 0.05, // switch for a 5% lower score, so changes are easy to trigger
+    scoreMargin: 0.001, // switch for a 0.1% lower score, so changes are easy to trigger
     layers: { graticule: true, borders: true, tissot: true, labels: false }, // labels would hide the circles
     panel: true,
   },

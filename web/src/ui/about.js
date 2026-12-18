@@ -5,9 +5,9 @@
 // the code the map itself runs (bands.js, modes.js, scoring.js, ...), or
 // computed with it when the page opens, so the page cannot drift out of date.
 
-import { CATALOG, buildProjection, describe, scaleFor } from '../engine/projections.js';
+import { CATALOG, buildProjection, scaleFor } from '../engine/projections.js';
 import { distortionAt } from '../engine/distortion.js';
-import { MIN_VISIBLE_GAIN, SAMPLE_GRID, WEIGHTS } from '../engine/scoring.js';
+import { SAMPLE_GRID, WEIGHTS } from '../engine/scoring.js';
 import { designedFor } from '../engine/explain.js';
 import { DETAIL_LEVELS } from '../data/loader.js';
 import { MODES } from '../modes.js';
@@ -134,7 +134,7 @@ function modesTable() {
   return `<table class="about-table">
     <thead><tr><th></th><th scope="col">Use</th><th scope="col">Learn</th></tr></thead>
     <tbody>
-      ${row('Switches projection when', (m) => `the new projection scores ${Math.round(m.scoreMargin * 100)}% lower`)}
+      ${row('Switches projection when', (m) => `the new projection scores ${Number((m.scoreMargin * 100).toFixed(1))}% lower`)}
       ${row('Morph between projections', (m) => `${m.transitionMs} ms`)}
       ${row('Labels', (m) => yes(m.layers.labels))}
       ${row('Distortion circles', (m) => yes(m.layers.tissot))}
@@ -236,10 +236,9 @@ export function aboutHtml() {
           </tbody>
         </table>
       </li>
-      <li><strong>Only switch when it’s clearly better.</strong> MEEP keeps the current projection unless another scores
-      at least ${Math.round(MODES.use.scoreMargin * 100)}% lower (Use mode) or ${Math.round(MODES.learn.scoreMargin * 100)}% lower
-      (Learn mode), <em>and</em> by at least ${MIN_VISIBLE_GAIN} in absolute terms, about a 0.3% error, so the gain is
-      big enough to see.</li>
+      <li><strong>Switch whenever another projection scores lower, but at least
+      at least ${Number(MODES.use.scoreMargin * 100).toFixed(1)}% (Use mode) or ${Number(MODES.learn.scoreMargin * 100).toFixed(1)}%
+      (Learn mode). The tiny margin stops the map flipping between two projections that are exactly tied.</li>
     </ol>
     <p>Learn mode shows all ${CATALOG.length} scores for the current view, whichever way MEEP is choosing.</p>
   </section>

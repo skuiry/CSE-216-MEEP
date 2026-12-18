@@ -54,7 +54,7 @@ How a view is scored:
 3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
 4. The score weights the preserved property fully and the other at 0.35.
 
-MEEP only switches when another projection is clearly better: 15% in Use mode, 5% in Learn, and always by a visible amount.
+MEEP only switches when another projection is clearly better: 0.3% in Use mode, 0.1% in Learn, and always by a visible amount.
 
 ### Evaluation (`npm run evaluate`, full report in [EVALUATION.md](EVALUATION.md))
 
