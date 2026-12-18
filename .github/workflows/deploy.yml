@@ -1,11 +1,11 @@
-# Builds the browser app in web/ and publishes it to GitHub Pages on every
-# push to main. One-time setup: Settings -> Pages -> Source: "GitHub Actions".
+# Publishes main at the site root and smartphone-support under /smartphone-support/.
+# One-time setup: Settings -> Pages -> Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch: # run it by hand from the Actions tab
+    branches: [main, smartphone-support]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,23 +20,43 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: smartphone-support
+          path: smartphone-support
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci # reads web/.npmrc (legacy-peer-deps)
+          cache-dependency-path: |
+            main/web/package-lock.json
+            smartphone-support/web/package-lock.json
+      - run: npm ci
+        working-directory: main/web
       - run: npm test # don't publish a broken build
+        working-directory: main/web
       - run: npm run build
+        working-directory: main/web
+      - run: npm ci
+        working-directory: smartphone-support/web
+      - run: npm test # don't publish a broken build
+        working-directory: smartphone-support/web
+      - run: npm run build
+        working-directory: smartphone-support/web
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/smartphone-support
+          cp -R main/web/dist/. _site/
+          cp -R smartphone-support/web/dist/. _site/smartphone-support/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: _site
 
   deploy:
     needs: build
