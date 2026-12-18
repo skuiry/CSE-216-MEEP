@@ -242,20 +242,6 @@ button[type='submit'] { cursor: pointer; }
 .tag[data-kind='equal-area'] { background: #efe6d5; color: #6a4d17; }
 .tag[data-kind='compromise'] { background: #e8e4ef; color: #4b3f66; }
 
-.bar-label {
-  font-size: 12px;
-  margin-top: 6px;
-}
-.threshold-bar svg {
-  display: block;
-  overflow: visible;
-}
-.threshold-bar .seg { fill: var(--seg); }
-.threshold-bar .seg.current { fill: var(--seg-current); }
-.threshold-bar .tick { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 2; }
-.threshold-bar .tick-label { font-size: 10px; text-anchor: middle; fill: var(--ink); }
-.threshold-bar .marker { fill: var(--accent); }
-
 ul.next {
   list-style: none;
   margin: 8px 0 0;
@@ -322,13 +308,15 @@ table.scores tbody th {
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 150px;
+  max-width: 118px;
 }
 table.scores td { padding-left: 6px; }
 table.scores tr.current th,
 table.scores tr.current td { font-weight: 600; color: var(--ink); }
 table.scores tr.current th::after { content: ' ●'; color: var(--seg-current); }
-table.scores td.score { width: 40px; }
+table.scores td.score { width: 34px; }
+table.scores td.value { padding-right: 4px; width: 6ch; color: var(--muted); font-size: 11px; }
+table.scores tr.current td.value { color: var(--ink); }
 table.scores td.score span {
   display: block;
   height: 6px;
@@ -512,9 +500,6 @@ body[data-page='about'] .bar.bottom { display: none; }
 }
 .about-table thead th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .about-table tbody th { font-weight: 600; white-space: nowrap; }
-.rules-grid td { line-height: 1.35; }
-.rules-grid .pname { display: block; }
-.rules-grid .sep { display: block; color: var(--muted); font-size: 11px; margin: 1px 0; }
 
 .proj-grid {
   display: grid;

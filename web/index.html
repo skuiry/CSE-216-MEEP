@@ -57,10 +57,6 @@
 
           <section>
             <div class="eyebrow">Why it switches</div>
-            <div class="bar-label" id="lp-lat-label"></div>
-            <div id="lp-lat-bar" class="threshold-bar"></div>
-            <div class="bar-label" id="lp-zoom-label"></div>
-            <div id="lp-zoom-bar" class="threshold-bar"></div>
             <ul id="lp-next" class="next"></ul>
           </section>
 
@@ -90,14 +86,14 @@
           </section>
 
           <section>
-            <div class="eyebrow">How all 13 score in this view</div>
+            <div class="eyebrow">How all 10 score in this view</div>
             <table class="scores">
               <thead>
-                <tr><th></th><th title="Mean angle error across the view">Angles</th><th title="Mean area error across the view (0% = all areas in true proportion)">Area</th><th title="Weighted distortion score for your priority (shorter is better)">Score</th></tr>
+                <tr><th></th><th title="Mean angle error across the view">Angles</th><th title="Mean area error across the view (0% = all areas in true proportion)">Area</th><th colspan="2" title="Weighted distortion score for your priority (shorter is better)">Score</th></tr>
               </thead>
               <tbody id="lp-scores"></tbody>
             </table>
-            <p id="lp-compare" class="small"></p>
+            <p class="small">Angles: angle error. Sizes: size error. Score: weighted for your priority, and lower is better.</p>
           </section>
 
 
@@ -134,12 +130,6 @@
         <label><input type="radio" name="priority" value="area" /> Area</label>
       </fieldset>
 
-      <fieldset class="priority" title="Rules: fixed latitude/zoom thresholds. Measured: the projection with the lowest measured distortion for this view.">
-        <legend>Choose by</legend>
-        <label><input type="radio" name="selector" value="rules" checked /> Rules</label>
-        <label><input type="radio" name="selector" value="measured" /> Measured</label>
-      </fieldset>
-
       <div class="info">
         <button id="info-button" type="button" class="info-button" aria-label="About these controls" aria-expanded="false" aria-controls="info-panel">i</button>
         <div id="info-panel" class="info-panel" role="dialog" aria-label="About these controls" hidden>
@@ -167,13 +157,8 @@
             <dd>
               What the map should keep true. <strong>Shape</strong> favours conformal projections: angles and the outlines of
               small areas stay true, sizes can stretch. <strong>Area</strong> favours equal-area projections: every region keeps
-              its true relative size, shapes can deform.
-            </dd>
-            <dt>Choose by: Rules / Measured</dt>
-            <dd>
-              How MEEP picks the projection. <strong>Rules</strong> uses fixed thresholds of latitude band and zoom level.
-              <strong>Measured</strong> scores every projection over what is on screen and uses the one that distorts it least.
-              Learn mode shows the scores.
+              its true relative size, shapes can shear.
+              MEEP scores every projection over what's on screen and uses the one that distorts it least.
             </dd>
           </dl>
           <h2>On the map</h2>
@@ -184,7 +169,7 @@
             In Learn mode, press <kbd>t</kbd> to show or hide the distortion circles.
             The page address saves your current view, so you can copy it and share it!
           </p>
-          <p class="small">How the rules and distortion scores work: see the <strong>About</strong> tab at the top.</p>
+          <p class="small">How MEEP picks a projection and measures distortion: see the <strong>About</strong> tab at the top.</p>
           <h2>Data</h2>
           <p class="small">
             Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> (public domain),

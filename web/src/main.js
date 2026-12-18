@@ -5,7 +5,7 @@ import { createStore, stateFromHash, hashFromState } from './state.js';
 import { computeView } from './engine/view.js';
 import { createTransition } from './engine/transition.js';
 import { distortionAt } from './engine/distortion.js';
-import { measuredSwitchReason, switchReason } from './engine/explain.js';
+import { measuredSwitchReason } from './engine/explain.js';
 import { familyKey } from './engine/scoring.js';
 import { clipToView, visibleRadius } from './engine/projections.js';
 import { fitFeature } from './engine/fit.js';
@@ -33,7 +33,7 @@ const transition = createTransition();
 let rightTransition = createTransition();
 let rightFamily = null;
 let rightView = null;
-let family = null; // last committed automatic family, feeds the hysteresis
+let family = null; // last committed automatic family
 let view = null; // target view: what the map is (or is morphing) toward
 let detail = null; // picks 110m / 50m / 10m geometry per view (data/loader.js)
 let gazetteer = null; // offline place index, loaded after the map (data/gazetteer.js)
@@ -45,12 +45,10 @@ const rightSize = () => [Math.max(1, rightPane.clientWidth), Math.max(1, rightPa
 const comparing = s => s.mode === "learn" && s.split;
 const config = (s = store.get()) => modeConfig(s.mode);
 // Locking is a Learn-mode tool; Use mode is always automatic. Learn mode also
-// scores every candidate for its leaderboard, whichever selector is active.
+// scores every candidate for its leaderboard
 const viewOptions = (s, lock = s.lock) => ({
-  hysteresis: config(s).hysteresis,
   scoreMargin: config(s).scoreMargin,
   lock: config(s).panel ? lock : null,
-  withScores: config(s).panel,
 });
 
 let prevState = store.get();
@@ -59,23 +57,14 @@ let prevState = store.get();
 function reasonFor(prev, next, before, now) {
   if (prev.locked && next.locked) return 'Locked projection changed';
   if (prev.locked !== next.locked) return next.locked ? 'Projection locked' : 'Automatic selection back on';
-  if (before.selector !== now.selector) {
-    return now.selector === 'measured' ? 'Now choosing by measured distortion' : 'Now choosing by rules';
-  }
   if (before.priority !== now.priority) return `Priority changed to preserve ${now.priority}`;
-  if (next.source === 'measured') {
-    const entry = (v) => next.scores.find((e) => e.key === familyKey(v.family));
-    return measuredSwitchReason(entry(prev), entry(next));
-  }
-  return switchReason(prev.family, next.family, now.lat, now.zoom, config(now).hysteresis);
+  const entry = (v) => next.scores.find((e) => e.key === familyKey(v.family));
+  return measuredSwitchReason(entry(prev), entry(next));
 }
 
 function recompute() {
   const s = store.get();
   const prev = view;
-  // A family chosen by the other selector says nothing useful to this one's
-  // hysteresis, so start fresh when the selector changes.
-  if (s.selector !== prevState.selector) family = null;
   view = computeView(s, family, ...size(), viewOptions(s));
   // While locked, forget the automatic family so unlocking starts fresh.
   family = view.locked ? null : view.family;
@@ -86,7 +75,7 @@ function recompute() {
     if (config(s).panel) learnPanel.announce(reason, view.name);
   }
   if (comparing(s)) {
-    if (s.selector !== prevState.selector || !rightView) rightFamily = null;
+    if (!rightView) rightFamily = null;
     rightView = computeView(s, rightFamily, ...rightSize(), viewOptions(s, s.rightLock));
     rightFamily = rightView.locked ? null : rightView.family;
     rightTransition.observe(rightView.family, performance.now(), config(s).transitionMs);
@@ -98,7 +87,7 @@ function recompute() {
   prevState = s;
 }
 
-/** Same as recompute() but without committing the family (no hysteresis side effects). */
+/** Same as recompute() but without committing the family. */
 const previewView = (state) => computeView(state, family, ...size(), viewOptions(state));
 
 function makeFrame(now, view, transition) {

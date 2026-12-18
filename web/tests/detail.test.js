@@ -29,7 +29,7 @@ const gazetteer = createGazetteer(citiesData, countries50);
 
 const W = 1280;
 const H = 760;
-const view = (lat, lon, zoom, priority = 'shape') => ({ lat, lon, zoom, priority, selector: 'rules' });
+const view = (lat, lon, zoom, priority = 'shape') => ({ lat, lon, zoom, priority });
 
 // The three levels, loaded from public/data/tiles/ exactly as the app does.
 const fetchJson = async (url) => read(url);
@@ -58,19 +58,6 @@ function fullLand(res) {
   );
   return { type: 'MultiPolygon', coordinates: polys };
 }
-
-describe('detail levels', () => {
-  it('switch by zoom, with hysteresis', () => {
-    expect(detailLevel(1)).toBe('110m');
-    expect(detailLevel(4)).toBe('50m');
-    expect(detailLevel(10)).toBe('10m');
-    expect(detailLevel(2.8, '50m')).toBe('50m'); // stays until 2.7
-    expect(detailLevel(2.8, '110m')).toBe('110m');
-    expect(detailLevel(8.5, '10m')).toBe('10m'); // stays until 8.3
-    expect(detailLevel(8.5, '50m')).toBe('50m');
-    expect(DETAIL_LEVELS['10m'].enter).toBeGreaterThan(DETAIL_LEVELS['50m'].enter);
-  });
-});
 
 describe('tiles', () => {
   it('cover every viewport point of a view', () => {
@@ -344,7 +331,7 @@ describe('South Pole tile corners', () => {
     // Reported view: the whole map turned to land at a 1512 x 770 map size.
     const center = { lat: -61.198384273344836, lon: 47.595517893445454 };
     const [w, h] = [1512, 770];
-    const v = computeView({ ...center, zoom: 1.1577001343051438, priority: 'shape', selector: 'rules' }, null, w, h);
+    const v = computeView({ ...center, zoom: 1.1577001343051438, priority: 'shape' }, null, w, h);
     const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
     expect(drawn(clipToView(v.projection, center, w, h), g.land)(w / 2, h / 2)).toBe(false);
   });
@@ -355,7 +342,7 @@ describe('South Pole tile corners', () => {
     for (let k = 0; k < 400; k++) {
       const [w, h] = [Math.round(600 + rnd() * 1500), Math.round(400 + rnd() * 800)];
       const center = { lat: -50 - rnd() * 40, lon: -180 + rnd() * 360 };
-      const state = { ...center, zoom: 0.9 + rnd() * 2.1, priority: rnd() < 0.5 ? 'shape' : 'area', selector: 'rules' };
+      const state = { ...center, zoom: 0.9 + rnd() * 2.1, priority: rnd() < 0.5 ? 'shape' : 'area'};
       const v = computeView(state, null, w, h);
       const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
       const inLand = drawn(clipToView(v.projection, center, w, h), g.land);

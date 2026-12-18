@@ -1,6 +1,6 @@
 // Toolbar controls and the status line (plain DOM, no framework).
 
-import { LEVEL_NAMES, band, zoomLevel } from '../engine/rules.js';
+import { LEVEL_NAMES, band, zoomLevel } from '../engine/bands.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);
@@ -13,9 +13,6 @@ export function createControls(root, { store, zoomBy }) {
 
   for (const radio of root.querySelectorAll('input[name="priority"]')) {
     radio.addEventListener('change', () => store.set({ priority: radio.value }));
-  }
-  for (const radio of root.querySelectorAll('input[name="selector"]')) {
-    radio.addEventListener('change', () => store.set({ selector: radio.value }));
   }
 
   $('#zoom-in').addEventListener('click', () => zoomBy(1.4));
@@ -61,19 +58,13 @@ export function createControls(root, { store, zoomBy }) {
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
-    // Unless the rules chose, describe where the view is, not the chosen family.
-    const byRules = view.source === 'rules';
-    const region = byRules ? view.family.region : band(state.lat);
-    const level = byRules ? view.family.level : zoomLevel(state.zoom);
-    status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
-
+    // describe where the view is, not the chosen family.
+    const region = band(state.lat);
+    const level = zoomLevel(state.zoom);
+    status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×`;
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
       radio.checked = radio.value === (allLocked && !rightView ? view.family.priority : state.priority);
       radio.disabled = allLocked; // a locked projection fixes what is preserved
-    }
-    for (const radio of root.querySelectorAll('input[name="selector"]')) {
-      radio.checked = radio.value === state.selector;
-      radio.disabled = allLocked;
     }
   }
 
