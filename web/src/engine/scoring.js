@@ -1,5 +1,5 @@
 // Distortion scoring: measure every candidate projection over the current view
-// and rank them. This is the "measured" selector,
+// and rank them. This is how MEEP chooses a projection,
 // and the basis of the Learn-mode leaderboard.
 //
 // How a view is scored
@@ -104,8 +104,7 @@ export const MIN_VISIBLE_GAIN = 0.003;
 /**
  * Measured selection: the best-scoring projection, but keep the current one
  * unless the best is at least `margin` better (e.g. 0.15 = 15%) and the gain
- * is big enough to see. That stickiness plays the role hysteresis plays for
- * the rules.
+ * is big enough to see.
  */
 export function selectMeasured(scores, prevFamily, margin = 0.1) {
   const best = scores[0];

@@ -488,9 +488,6 @@ body[data-page='about'] .bar.bottom { display: none; }
 }
 .about-table thead th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .about-table tbody th { font-weight: 600; white-space: nowrap; }
-.rules-grid td { line-height: 1.35; }
-.rules-grid .pname { display: block; }
-.rules-grid .sep { display: block; color: var(--muted); font-size: 11px; margin: 1px 0; }
 
 .proj-grid {
   display: grid;

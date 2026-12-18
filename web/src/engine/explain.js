@@ -39,7 +39,7 @@ const FORM = {
 const pctText = (x) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
 const shortName = (name) => name.replace(/\s*\(.*\)/, '');
 
-/** Why the measured selector chose `entry` (an item from scoreCandidates). */
+/** Why MEEP `entry` (an item from scoreCandidates). */
 export function measuredText(entry, count) {
   const remaining = entry.name.includes('(conformal)')
     ? `Angles are true, and sizes vary by ${pctText(entry.area)} on average across the view.`

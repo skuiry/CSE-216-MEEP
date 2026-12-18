@@ -25,8 +25,7 @@ const propertyOf = (name) => name.match(/\(([^)]+)\)/)[1];
 const tag = (property) => `<span class="tag" data-kind="${property}">${property}</span>`;
 
 /**
- * What each projection is good at, what to watch out for, and a view where
- * the rules choose it (checked by tests/about.test.js).
+ * What each projection is good at and what to watch out for.
  */
 export const PROJECTION_NOTES = {
   'shape/world': { //Robinson
@@ -135,7 +134,7 @@ function modesTable() {
   return `<table class="about-table">
     <thead><tr><th></th><th scope="col">Use</th><th scope="col">Learn</th></tr></thead>
     <tbody>
-      ${row('Measured selector switches when', (m) => `the new projection scores ${Math.round(m.scoreMargin * 100)}% lower`)}
+      ${row('Switches projection when', (m) => `the new projection scores ${Math.round(m.scoreMargin * 100)}% lower`)}
       ${row('Morph between projections', (m) => `${m.transitionMs} ms`)}
       ${row('Labels', (m) => yes(m.layers.labels))}
       ${row('Distortion circles', (m) => yes(m.layers.tissot))}

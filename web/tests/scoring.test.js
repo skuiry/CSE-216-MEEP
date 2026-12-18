@@ -116,7 +116,7 @@ describe('measured view', () => {
     expect(familyKey(v.family)).toBe(v.scores[0].key);
   });
 
-  it('a lock still wins over the measured selector', () => {
+  it('a lock still overrides the automatic choice', () => {
     const v = computeView({ ...view(20, 0, 0.55)}, null, W, H, { lock: 'shape/tropic' });
     expect(v.source).toBe('locked');
     expect(v.name).toBe('Mercator (conformal)');

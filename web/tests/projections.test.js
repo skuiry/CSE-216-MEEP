@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildProjection, describe as describeFamily } from '../src/engine/projections.js';
-import { computeView } from '../src/engine/view.js';
 import { resolvePlace } from '../src/data/search.js';
 import { normalize } from '../src/state.js';
 
 const W = 1000;
 const H = 640;
 
-// Every family the rules can produce, with a centre that belongs to it.
+// Every family of projections, with a centre that belongs to it.
 const CASES = [];
 for (const priority of ['shape', 'area']) {
   for (const level of ['world', 'overview', 'regional']) {
@@ -57,7 +56,7 @@ describe('buildProjection', () => {
 });
 
 describe('describe', () => {
-  it('names follow the rules table', () => {
+  it('names follow the table', () => {
     const name = (priority, region, level, south = false) => describeFamily({ priority, region, level, south }).name;
     expect(name('shape', 'tropic', 'regional')).toBe('Mercator (conformal)');
     expect(name('area', 'tropic', 'regional')).toBe('Lambert cylindrical (equal-area)');
