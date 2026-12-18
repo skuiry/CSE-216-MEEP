@@ -71,7 +71,7 @@ export function createLearnPanel(root, { store }) {
   el.collapse.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');
     el.collapse.setAttribute('aria-expanded', String(!collapsed));
-    el.collapse.textContent = collapsed ? 'Show Learn ▸' : 'Hide ◂';
+    el.collapse.textContent = collapsed ? 'Explain ▸' : 'Hide ◂';
   });
 
   let toastTimer = 0;
