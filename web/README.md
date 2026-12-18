@@ -19,7 +19,7 @@ Other commands:
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the static site into `dist/` (any static host can serve it, e.g. GitHub Pages) |
 | `npm run preview` | Serves the built `dist/` locally |
-| `npm run evaluate` | Scores every selection strategy over 320 views and prints a report (`-- --out EVALUATION.md` saves it) |
+| `npm run evaluate` | Scores selection strategy over 3600 random views and prints a report (`-- --out EVALUATION.md` saves it) |
 | `npm run build:tiles` | Rebuilds the map tiles in `public/data/tiles/` from world-atlas (about 10 s) |
 | `npm run build:cities -- <folder>` | Rebuilds `public/data/cities.json` from GeoNames files downloaded into `<folder>` (see below) |
 
