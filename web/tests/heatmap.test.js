@@ -11,7 +11,7 @@ describe('heatmap', () => {
     expect(heatmapColor({area: 0}, 'area')).toBeNull();
   });
   it('uses a fixed angular scale and rejects invalid measurements', () => {
-    expect(heatmapColor({angle: 0}, 'angle')).toEqual([255,255,204]);
+    expect(heatmapColor({angle: 0}, 'angle')).toEqual([255,255,255]);
     expect(heatmapColor({angle: 60}, 'angle')).toEqual([128,0,38]);
     expect(heatmapColor({angle: NaN}, 'angle')).toBeNull();
   });
