@@ -128,8 +128,11 @@ function renderScores(tbody, scores, currentKey) {
       const fill = document.createElement('span');
       fill.style.width = `${Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
       bar.append(fill);
-      bar.title = `score ${Number.isFinite(s.score) ? s.score.toFixed(4) : '∞'} (lower is better)`;
-      row.append(name, angle, area, bar);
+      // bar.title = `score ${scoreText(s.score)} (lower is better)`;
+      const value = document.createElement('td');
+      value.className = 'value';
+      value.textContent = scoreText(s.score);
+      row.append(name, angle, area, value, bar);
       return row;
     }),
   );
@@ -140,6 +143,13 @@ function li(text, cls) {
   item.textContent = text;
   if (cls) item.className = cls;
   return item;
+}
+
+/** Score with a steady width: 0.456, 0.034, 1.3e-4. */
+function scoreText(x) {
+  if (!Number.isFinite(x)) return '∞';
+  if (x === 0) return '0';
+  return x >= 0.01 ? x.toFixed(3) : x.toExponential(2).replace('e-', 'e−');
 }
 
 function setCell(areaEl, angleEl, d) {

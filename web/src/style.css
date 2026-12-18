@@ -307,13 +307,15 @@ table.scores tbody th {
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 150px;
+  max-width: 118px;
 }
 table.scores td { padding-left: 6px; }
 table.scores tr.current th,
 table.scores tr.current td { font-weight: 600; color: var(--ink); }
 table.scores tr.current th::after { content: ' ●'; color: var(--seg-current); }
-table.scores td.score { width: 40px; }
+table.scores td.score { width: 34px; }
+table.scores td.value { padding-right: 4px; width: 6ch; color: var(--muted); font-size: 11px; }
+table.scores tr.current td.value { color: var(--ink); }
 table.scores td.score span {
   display: block;
   height: 6px;
