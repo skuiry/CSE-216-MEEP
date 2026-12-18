@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildProjection, describe as describeFamily } from '../src/engine/projections.js';
-import { computeView } from '../src/engine/view.js';
-import { resolvePlace } from '../src/data/search.js';
+import { resolvePlace, PLACES } from '../src/data/search.js';
 import { normalize } from '../src/state.js';
 
 const W = 1000;
 const H = 640;
 
-// Every family the rules can produce, with a centre that belongs to it.
+// Every family of projections, with a centre that belongs to it.
 const CASES = [];
 for (const priority of ['shape', 'area']) {
   for (const level of ['world', 'overview', 'regional']) {
@@ -57,7 +56,7 @@ describe('buildProjection', () => {
 });
 
 describe('describe', () => {
-  it('names follow the rules table', () => {
+  it('names follow the table', () => {
     const name = (priority, region, level, south = false) => describeFamily({ priority, region, level, south }).name;
     expect(name('shape', 'tropic', 'regional')).toBe('Mercator (conformal)');
     expect(name('area', 'tropic', 'regional')).toBe('Lambert cylindrical (equal-area)');
@@ -78,17 +77,6 @@ describe('describe', () => {
   });
 });
 
-describe('computeView', () => {
-  it('applies hysteresis across calls', () => {
-    const s = { lat: 16, lon: 0, zoom: 2, priority: 'shape' };
-    const tropic = computeView({ ...s, lat: 10 }, null, W, H).family;
-    expect(tropic.region).toBe('tropic');
-    // 16 deg would be "mid" from scratch, but stays tropic coming from the tropics (threshold 18).
-    expect(computeView(s, tropic, W, H).family.region).toBe('tropic');
-    expect(computeView(s, null, W, H).family.region).toBe('mid');
-  });
-});
-
 describe('search and state', () => {
   it('parses coordinates, including decimals (broken in the Python v3 regex)', () => {
     expect(resolvePlace('32.7, -117.2')).toMatchObject({ lat: 32.7, lon: -117.2 });
@@ -96,11 +84,19 @@ describe('search and state', () => {
     expect(resolvePlace('91, 0')).toBeNull();
   });
 
-  it('matches city names exactly, by prefix, then by substring', () => {
-    expect(resolvePlace('paris').label).toBe('Paris');
-    expect(resolvePlace('san').label).toBe('San Diego');
-    expect(resolvePlace('york').label).toBe('New York');
+  it('matches continent names exactly, by prefix, then by substring', () => {
+    expect(resolvePlace('africa')).toMatchObject({ label: 'Africa', zoom: PLACES.Africa[2] });
+    expect(resolvePlace('eur').label).toBe('Europe');
+    expect(resolvePlace('south').label).toBe('South America');
     expect(resolvePlace('atlantis')).toBeNull();
+  });
+
+  it('parses hemisphere-letter coordinates', () => {
+    expect(resolvePlace('17N, 18E')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('32.7°N 117.2°W')).toMatchObject({ lat: 32.7, lon: -117.2 });
+    expect(resolvePlace('18E 17N')).toMatchObject({ lat: 17, lon: 18 });
+    expect(resolvePlace('17N, 18N')).toBeNull();
+    expect(resolvePlace('-17N, 18E')).toBeNull();
   });
 
   it('normalizes state', () => {

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { aboutHtml, kmAcross, PROJECTION_NOTES, viewHash } from '../src/ui/about.js';
 import { CATALOG, describe as describeFamily } from '../src/engine/projections.js';
 import { computeView } from '../src/engine/view.js';
-import { BASE, switchPoints } from '../src/engine/rules.js';
 import { stateFromHash, DEFAULT_STATE } from '../src/state.js';
 import { MODES } from '../src/modes.js';
 
@@ -19,27 +18,19 @@ describe('About page', () => {
   });
 
   it('each “See it on the map” link lands on that projection, from wherever the map was', () => {
-    const learn = MODES.learn;
     for (const { key, family } of CATALOG) {
-      const target = stateFromHash(viewHash(PROJECTION_NOTES[key].view, family.priority));
+      const target = stateFromHash(viewHash(PROJECTION_NOTES[key].view, family.priority, key));
       expect(target.mode).toBe('learn');
-      expect(target.lock).toBe(null);
+      expect(target.lock).toBe(key);
       const want = describeFamily({ ...family, south: target.lat < 0 }).name;
-      // Fresh, and arriving from each of a few other views (hysteresis carries the previous family).
-      const starts = [null, ...CATALOG.map((e) => e.family)].filter((f) => !f || f.priority === family.priority);
-      for (const prev of starts) {
-        const v = computeView(target, prev, W, H, { hysteresis: learn.hysteresis });
-        expect(v.name, `${key} from ${prev ? describeFamily(prev).name : 'fresh'}`).toBe(want);
-      }
+      const v = computeView(target, null, W, H, { lock: target.lock });
+      expect(v.name, key).toBe(want);
     }
   });
 
-  it('shows the thresholds, margins and weights the code uses', () => {
+  it('shows the margins and weights the code uses', () => {
     const html = aboutHtml();
-    expect(html).toContain(`${BASE.lat.mid}°`);
-    expect(html).toContain(`${BASE.lat.polar}°`);
-    expect(html).toContain(`${switchPoints(MODES.use.hysteresis).lat.tropicToMid}°`);
-    expect(html).toContain(`${Math.round(MODES.use.scoreMargin * 100)}% lower`);
+    expect(html).toContain(`${Number(MODES.use.scoreMargin * 100).toFixed(1)}%`);
     expect(html).toContain('×4.00'); // Mercator at 60°, measured live
     expect(Math.round(kmAcross(1))).toBe(7000);
     expect(Math.round(kmAcross(2))).toBe(3500);

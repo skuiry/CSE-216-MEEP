@@ -242,20 +242,6 @@ button[type='submit'] { cursor: pointer; }
 .tag[data-kind='equal-area'] { background: #efe6d5; color: #6a4d17; }
 .tag[data-kind='compromise'] { background: #e8e4ef; color: #4b3f66; }
 
-.bar-label {
-  font-size: 12px;
-  margin-top: 6px;
-}
-.threshold-bar svg {
-  display: block;
-  overflow: visible;
-}
-.threshold-bar .seg { fill: var(--seg); }
-.threshold-bar .seg.current { fill: var(--seg-current); }
-.threshold-bar .tick { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 2; }
-.threshold-bar .tick-label { font-size: 10px; text-anchor: middle; fill: var(--ink); }
-.threshold-bar .marker { fill: var(--accent); }
-
 ul.next {
   list-style: none;
   margin: 8px 0 0;
@@ -322,13 +308,15 @@ table.scores tbody th {
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 150px;
+  max-width: 118px;
 }
 table.scores td { padding-left: 6px; }
 table.scores tr.current th,
 table.scores tr.current td { font-weight: 600; color: var(--ink); }
 table.scores tr.current th::after { content: ' ●'; color: var(--seg-current); }
-table.scores td.score { width: 40px; }
+table.scores td.score { width: 34px; }
+table.scores td.value { padding-right: 4px; width: 6ch; color: var(--muted); font-size: 11px; }
+table.scores tr.current td.value { color: var(--ink); }
 table.scores td.score span {
   display: block;
   height: 6px;
@@ -396,6 +384,8 @@ table.scores .pick {
 .info-panel dt { font-weight: 600; }
 .info-panel dd { margin: 0 0 8px; }
 .info-panel p { margin: 0; }
+.info-panel ul { margin: 4px 0; padding-left: 18px; }
+.info-panel li + li { margin-top: 2px; }
 .info-panel code {
   white-space: nowrap;
   font: 12px ui-monospace, monospace;
@@ -406,7 +396,14 @@ table.scores .pick {
 
 /* --- search suggestions --------------------------------------------------- */
 #search { position: relative; }
-#search-input { width: 220px; }
+#search-input { width: 300px; }
+#search-input {
+  padding-left: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d6b6f' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 8px center;
+  background-size: 14px 14px;
+}
 #search-list {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -503,9 +500,6 @@ body[data-page='about'] .bar.bottom { display: none; }
 }
 .about-table thead th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .about-table tbody th { font-weight: 600; white-space: nowrap; }
-.rules-grid td { line-height: 1.35; }
-.rules-grid .pname { display: block; }
-.rules-grid .sep { display: block; color: var(--muted); font-size: 11px; margin: 1px 0; }
 
 .proj-grid {
   display: grid;

@@ -1,16 +1,11 @@
-// Learn-mode side panel: why this projection, where the switch points are,
-// measured distortion, and a projection lock. Also shows the switch toast.
+// Learn-mode side panel: why this projection, measured distortion, 
+// and a projection lock. Also shows the switch toast.
 
-import { BASE, LEVEL_NAMES, band, selectFamily, switchPoints, zoomLevel } from '../engine/rules.js';
 import { CATALOG } from '../engine/projections.js';
-import { lockedText, measuredText, nextSwitches, rulesComparison, whyText } from '../engine/explain.js';
-import { MIN_VISIBLE_GAIN, familyKey } from '../engine/scoring.js';
+import { lockedText, measuredText } from '../engine/explain.js';
+import { familyKey } from '../engine/scoring.js';
 import { tissotGrid } from '../render/layers/tissot.js';
 import { HEATMAP_LEGENDS } from '../render/layers/heatmap.js';
-import { ZOOM_MAX, ZOOM_MIN } from '../state.js';
-
-const BAR_W = 268;
-const BAR_H = 12;
 
 export function createLearnPanel(root, { store }) {
   const $ = (sel) => root.querySelector(sel);
@@ -20,10 +15,6 @@ export function createLearnPanel(root, { store }) {
     name: $('#lp-name'),
     property: $('#lp-property'),
     why: $('#lp-why'),
-    latLabel: $('#lp-lat-label'),
-    latBar: $('#lp-lat-bar'),
-    zoomLabel: $('#lp-zoom-label'),
-    zoomBar: $('#lp-zoom-bar'),
     next: $('#lp-next'),
     last: $('#lp-last'),
     centreArea: $('#lp-centre-area'),
@@ -49,7 +40,6 @@ export function createLearnPanel(root, { store }) {
     lockLabel: $('#lp-lock-label'),
     collapse: $('#lp-collapse'),
     scores: $('#lp-scores'),
-    compare: $('#lp-compare'),
   };
 
   // Lock menu, grouped by what each projection preserves.
@@ -96,26 +86,13 @@ export function createLearnPanel(root, { store }) {
 
     update(state, view, mode, lastSwitch, rightView = null) {
       const { family, source, scores } = view;
-      const { hysteresis } = mode;
       const shortName = view.name.replace(/\s*\(.*\)/, '');
       const currentKey = familyKey(family);
       el.name.textContent = shortName;
       el.property.textContent = view.property;
       el.property.dataset.kind = view.property;
       if (source === 'locked') el.why.textContent = lockedText(family, shortName);
-      else if (source === 'measured') el.why.textContent = measuredText(scores.find((s) => s.key === currentKey), scores.length);
-      else el.why.textContent = whyText(family, state.lat);
-
-      // Unless the rules chose, the bars show where the view actually is
-      // (a locked or measured family's band/scale says nothing about the view).
-      const byRules = source === 'rules';
-      const region = byRules ? family.region : band(state.lat);
-      const level = byRules ? family.level : zoomLevel(state.zoom);
-      const ns = state.lat < 0 ? 'S' : 'N';
-      el.latLabel.textContent = `${region} band · ${Math.abs(state.lat).toFixed(1)}°${ns}`;
-      el.zoomLabel.textContent = `${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×`;
-      el.latBar.innerHTML = latBarSvg(region, state.lat, hysteresis, !byRules);
-      el.zoomBar.innerHTML = zoomBarSvg(level, state.zoom, hysteresis, !byRules);
+      else el.why.textContent = measuredText(scores.find((s) => s.key === currentKey), scores.length);
 
       const nextItems = {
         locked: () => [li('Automatic switching is off while a projection is locked.', 'muted')],
@@ -125,18 +102,12 @@ export function createLearnPanel(root, { store }) {
             'muted',
           ),
         ],
-        rules: () =>
-          nextSwitches(family, hysteresis).map((s) =>
-            li(`${s.action} → ${s.changes ? s.result.replace(/\s*\(.*\)/, '') : 'no change at this scale'}`, s.changes ? '' : 'muted'),
-          ),
       };
       el.next.replaceChildren(...nextItems[source]());
 
       // Leaderboard: how every projection scores in this view.
       if (scores) {
-        const rulesKey = byRules ? currentKey : familyKey(selectFamily(state.priority, state.lat, state.zoom));
-        renderScores(el.scores, scores, currentKey, rulesKey);
-        el.compare.textContent = source === 'rules' || source === 'measured' ? rulesComparison(scores, rulesKey, MIN_VISIBLE_GAIN) : '';
+        renderScores(el.scores, scores, currentKey);
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
@@ -192,10 +163,10 @@ export function createLearnPanel(root, { store }) {
   };
 }
 
-const SHOWN = 6; // leaderboard rows (the current and rules picks are always included)
+const SHOWN = 6; // leaderboard rows (the current pick always included)
 
-function renderScores(tbody, scores, currentKey, rulesKey) {
-  const shown = scores.filter((s, i) => i < SHOWN || s.key === currentKey || s.key === rulesKey);
+function renderScores(tbody, scores, currentKey) {
+  const shown = scores.filter((s, i) => i < SHOWN || s.key === currentKey);
   const finite = shown.filter((s) => Number.isFinite(s.score)).map((s) => s.score);
   const max = Math.max(...finite, 1e-9);
   tbody.replaceChildren(
@@ -206,7 +177,6 @@ function renderScores(tbody, scores, currentKey, rulesKey) {
       const name = document.createElement('th');
       name.scope = 'row';
       name.textContent = `${rank}. ${s.name.replace(/\s*\(.*\)/, '')}`;
-      if (s.key === rulesKey) name.append(Object.assign(document.createElement('span'), { className: 'pick', textContent: 'rules' }));
       const angle = document.createElement('td');
       angle.textContent = `${s.angle.toFixed(1)}°`;
       const area = document.createElement('td');
@@ -216,8 +186,11 @@ function renderScores(tbody, scores, currentKey, rulesKey) {
       const fill = document.createElement('span');
       fill.style.width = `${Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
       bar.append(fill);
-      bar.title = `score ${Number.isFinite(s.score) ? s.score.toFixed(4) : '∞'} (lower is better)`;
-      row.append(name, angle, area, bar);
+      // bar.title = `score ${scoreText(s.score)} (lower is better)`;
+      const value = document.createElement('td');
+      value.className = 'value';
+      value.textContent = scoreText(s.score);
+      row.append(name, angle, area, value, bar);
       return row;
     }),
   );
@@ -228,6 +201,13 @@ function li(text, cls) {
   item.textContent = text;
   if (cls) item.className = cls;
   return item;
+}
+
+/** Score with a steady width: 0.456, 0.034, 1.3e-4. */
+function scoreText(x) {
+  if (!Number.isFinite(x)) return '∞';
+  if (x === 0) return '0';
+  return x >= 0.01 ? x.toFixed(3) : x.toExponential(2).replace('e-', 'e−');
 }
 
 function setCell(areaEl, angleEl, d) {
@@ -246,70 +226,4 @@ function setCell(areaEl, angleEl, d) {
 
 function formatLonLat([lon, lat]) {
   return `${Math.abs(lat).toFixed(1)}°${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(1)}°${lon < 0 ? 'W' : 'E'}`;
-}
-
-// --- threshold bars ---------------------------------------------------------
-
-function segmentsSvg(segments, x, current) {
-  return segments
-    .map(([name, lo, hi]) => {
-      const x0 = x(lo);
-      const w = Math.max(1, x(hi) - x0);
-      return `<rect x="${x0}" y="14" width="${w}" height="${BAR_H}" class="seg${name === current ? ' current' : ''}"><title>${name}</title></rect>`;
-    })
-    .join('');
-}
-
-function ticksSvg(ticks, x) {
-  return ticks
-    .map(([value, label]) => {
-      const px = x(value);
-      return `<line x1="${px}" x2="${px}" y1="10" y2="${14 + BAR_H + 2}" class="tick"/><text x="${px}" y="8" class="tick-label">${label}</text>`;
-    })
-    .join('');
-}
-
-function markerSvg(px) {
-  return `<path d="M${px} ${14 + BAR_H + 2} l-5 8 h10 z" class="marker"/>`;
-}
-
-function svg(content) {
-  return `<svg viewBox="-8 0 ${BAR_W + 16} 38" width="100%" role="img">${content}</svg>`;
-}
-
-function latBarSvg(region, lat, hysteresis, locked) {
-  const x = (v) => (v / 90) * BAR_W;
-  const L = switchPoints(hysteresis).lat;
-  const segments = [['tropic', 0, BASE.lat.mid], ['mid', BASE.lat.mid, BASE.lat.polar], ['polar', BASE.lat.polar, 90]];
-  // Show only the switch points that apply from the current band.
-  const ticks = locked
-    ? []
-    : {
-        tropic: [[L.tropicToMid, `${L.tropicToMid}°`]],
-        mid: [[L.midToTropic, `${L.midToTropic}°`], [L.midToPolar, `${L.midToPolar}°`]],
-        polar: [[L.polarToMid, `${L.polarToMid}°`]],
-      }[region];
-  return svg(segmentsSvg(segments, x, region) + ticksSvg(ticks, x) + markerSvg(x(Math.abs(lat))));
-}
-
-function zoomBarSvg(level, zoom, hysteresis, locked) {
-  const lo = Math.log(ZOOM_MIN);
-  const span = Math.log(ZOOM_MAX) - lo;
-  const x = (v) => ((Math.log(v) - lo) / span) * BAR_W;
-  const Z = switchPoints(hysteresis).zoom;
-  const b = BASE.zoom;
-  const segments = [
-    ['world', ZOOM_MIN, b.overview],
-    ['overview', b.overview, b.regional],
-    ['regional', b.regional, ZOOM_MAX],
-  ];
-  const fmt = (v) => `${Number(v.toFixed(2))}×`;
-  const ticks = locked
-    ? []
-    : {
-        world: [[Z.worldToOverview, fmt(Z.worldToOverview)]],
-        overview: [[Z.overviewToWorld, fmt(Z.overviewToWorld)], [Z.overviewToRegional, fmt(Z.overviewToRegional)]],
-        regional: [[Z.regionalToOverview, fmt(Z.regionalToOverview)]],
-      }[level];
-  return svg(segmentsSvg(segments, x, level) + ticksSvg(ticks, x) + markerSvg(x(zoom)));
 }

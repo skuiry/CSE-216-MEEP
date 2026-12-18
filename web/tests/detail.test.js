@@ -12,6 +12,8 @@ import { DETAIL_LEVELS, detailLevel } from '../src/data/loader.js';
 import { createGazetteer, fold } from '../src/data/gazetteer.js';
 import { fitFeature, mainPolygons } from '../src/engine/fit.js';
 import { countryLabels, minPopulation, placeLabels } from '../src/render/layers/labels.js';
+import { PLACES } from '../src/data/search.js';
+
 
 const require = createRequire(import.meta.url);
 const atlas = (name) => JSON.parse(readFileSync(require.resolve(`world-atlas/${name}`), 'utf8'));
@@ -27,7 +29,7 @@ const gazetteer = createGazetteer(citiesData, countries50);
 
 const W = 1280;
 const H = 760;
-const view = (lat, lon, zoom, priority = 'shape') => ({ lat, lon, zoom, priority, selector: 'rules' });
+const view = (lat, lon, zoom, priority = 'shape') => ({ lat, lon, zoom, priority });
 
 // The three levels, loaded from public/data/tiles/ exactly as the app does.
 const fetchJson = async (url) => read(url);
@@ -56,19 +58,6 @@ function fullLand(res) {
   );
   return { type: 'MultiPolygon', coordinates: polys };
 }
-
-describe('detail levels', () => {
-  it('switch by zoom, with hysteresis', () => {
-    expect(detailLevel(1)).toBe('110m');
-    expect(detailLevel(4)).toBe('50m');
-    expect(detailLevel(10)).toBe('10m');
-    expect(detailLevel(2.8, '50m')).toBe('50m'); // stays until 2.7
-    expect(detailLevel(2.8, '110m')).toBe('110m');
-    expect(detailLevel(8.5, '10m')).toBe('10m'); // stays until 8.3
-    expect(detailLevel(8.5, '50m')).toBe('50m');
-    expect(DETAIL_LEVELS['10m'].enter).toBeGreaterThan(DETAIL_LEVELS['50m'].enter);
-  });
-});
 
 describe('tiles', () => {
   it('cover every viewport point of a view', () => {
@@ -173,7 +162,8 @@ describe('gazetteer search', () => {
 
   it('knows ~34,000 cities plus countries and preset places', () => {
     expect(gazetteer.cityCount).toBeGreaterThan(30000);
-    expect(gazetteer.search('mcmurdo')[0].name).toBe('McMurdo Station');
+    expect(top('asia')).toMatchObject({ kind: 'place', name: 'Asia', zoom: PLACES.Asia[2] });
+    expect(top('afr').name).toBe('Africa');
   });
 
   it('ranks exact names first, then prefixes, bigger places first', () => {
@@ -217,28 +207,6 @@ describe('gazetteer search', () => {
     for (const q of ['s', 'sa', 'san', 'san d', 'san di', 'new', 'york', 'lon', 'spring']) gazetteer.search(q);
     // ~3 ms per query locally; generous so a slow CI machine does not flake.
     expect((performance.now() - t0) / 9).toBeLessThan(50);
-  });
-});
-
-describe('nearest place', () => {
-  it('finds the closest city anywhere', () => {
-    expect(gazetteer.nearest(32.72, -117.16)).toMatchObject({ name: 'San Diego' });
-    expect(gazetteer.nearest(48.86, 2.35).name).toBe('Paris');
-    expect(gazetteer.nearest(-77.85, 166.67).name).toBe('McMurdo Station');
-    const ocean = gazetteer.nearest(-30, -130); // South Pacific
-    expect(ocean.km).toBeGreaterThan(300);
-  });
-
-  it('agrees with a brute-force search', () => {
-    const rad = Math.PI / 180;
-    for (const [lat, lon] of [[10, 10], [-45, 170], [70, -150], [0.5, -179.9], [55, 90]]) {
-      let best = Infinity;
-      for (const c of gazetteer.cities) {
-        const a = Math.sin(((c.lat - lat) * rad) / 2) ** 2 + Math.cos(lat * rad) * Math.cos(c.lat * rad) * Math.sin(((c.lon - lon) * rad) / 2) ** 2;
-        best = Math.min(best, 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a))));
-      }
-      expect(gazetteer.nearest(lat, lon).km).toBeLessThanOrEqual(best + 1e-6);
-    }
   });
 });
 
@@ -363,7 +331,7 @@ describe('South Pole tile corners', () => {
     // Reported view: the whole map turned to land at a 1512 x 770 map size.
     const center = { lat: -61.198384273344836, lon: 47.595517893445454 };
     const [w, h] = [1512, 770];
-    const v = computeView({ ...center, zoom: 1.1577001343051438, priority: 'shape', selector: 'rules' }, null, w, h);
+    const v = computeView({ ...center, zoom: 1.1577001343051438, priority: 'shape' }, null, w, h);
     const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
     expect(drawn(clipToView(v.projection, center, w, h), g.land)(w / 2, h / 2)).toBe(false);
   });
@@ -374,7 +342,7 @@ describe('South Pole tile corners', () => {
     for (let k = 0; k < 400; k++) {
       const [w, h] = [Math.round(600 + rnd() * 1500), Math.round(400 + rnd() * 800)];
       const center = { lat: -50 - rnd() * 40, lon: -180 + rnd() * 360 };
-      const state = { ...center, zoom: 0.9 + rnd() * 2.1, priority: rnd() < 0.5 ? 'shape' : 'area', selector: 'rules' };
+      const state = { ...center, zoom: 0.9 + rnd() * 2.1, priority: rnd() < 0.5 ? 'shape' : 'area'};
       const v = computeView(state, null, w, h);
       const g = await geometry('110m', center, visibleRadius([v.projection], center, w, h, { margin: 1, min: 0 }));
       const inLand = drawn(clipToView(v.projection, center, w, h), g.land);

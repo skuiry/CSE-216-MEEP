@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MIN_VISIBLE_GAIN,
   familyKey,
   sampleGround,
   scoreCandidates,
@@ -9,7 +8,7 @@ import {
 } from '../src/engine/scoring.js';
 import { CATALOG, buildProjection } from '../src/engine/projections.js';
 import { computeView } from '../src/engine/view.js';
-import { measuredSwitchReason, measuredText, rulesComparison } from '../src/engine/explain.js';
+import { measuredSwitchReason, measuredText } from '../src/engine/explain.js';
 import { geoDistance } from 'd3-geo';
 
 const W = 1280;
@@ -70,7 +69,7 @@ describe('scoreCandidates', () => {
     expect(keyOf(polar, 'shape/polar').score * 5).toBeLessThan(keyOf(polar, 'shape/tropic').score);
     // Zoomed in, the view-centred azimuthal is essentially distortion-free.
     const local = scoreCandidates(view(20, 80, 8, 'area'), W, H);
-    expect(keyOf(local, 'area/overview').score).toBeLessThan(MIN_VISIBLE_GAIN);
+    expect(keyOf(local, 'area/overview').score).toBeLessThan(0.003); // essentially distortion-free
   });
 
   it('returns every candidate, best first', () => {
@@ -99,29 +98,25 @@ describe('selectMeasured', () => {
     expect(selectMeasured(list, fam(), 0.05).key).toBe('a'); // margin 5%: switch
   });
 
-  it('never switches for an invisible gain', () => {
+  it('switches for a relative gain even when every score is tiny', () => {
     const tiny = [
       { key: 'a', score: 0.0001 },
       { key: 'shape/mid', score: 0.0009 },
     ];
-    expect(selectMeasured(tiny, fam(), 0.05).key).toBe('shape/mid');
+    expect(selectMeasured(tiny, fam(), 0.05).key).toBe('a');
   });
 });
 
 describe('measured view', () => {
-  it('computeView chooses by score when the selector is "measured"', () => {
-    const s = { ...view(20, 0, 0.55), selector: 'measured' };
+  it('computeView chooses by score', () => {
+    const s = { ...view(20, 0, 0.55)};
     const v = computeView(s, null, W, H);
     expect(v.source).toBe('measured');
     expect(familyKey(v.family)).toBe(v.scores[0].key);
-    const rules = computeView({ ...s, selector: 'rules' }, null, W, H);
-    expect(rules.source).toBe('rules');
-    expect(rules.scores).toBeNull();
-    expect(computeView({ ...s, selector: 'rules' }, null, W, H, { withScores: true }).scores).toHaveLength(10);
   });
 
-  it('a lock still wins over the measured selector', () => {
-    const v = computeView({ ...view(20, 0, 0.55), selector: 'measured' }, null, W, H, { lock: 'shape/tropic' });
+  it('a lock still overrides the automatic choice', () => {
+    const v = computeView({ ...view(20, 0, 0.55)}, null, W, H, { lock: 'shape/tropic' });
     expect(v.source).toBe('locked');
     expect(v.name).toBe('Mercator (conformal)');
   });
@@ -134,11 +129,6 @@ describe('measured explanations', () => {
     const text = measuredText(scores[0], scores.length);
     expect(text).toMatch(/^Measured: of all 10 projections/);
     expect(text).toMatch(/Angles are true|Areas are true|Angles are off/);
-  });
-
-  it('compare the rules pick with the measured best', () => {
-    expect(rulesComparison(scores, 'shape/world', MIN_VISIBLE_GAIN)).toMatch(/^The rules pick Robinson, with [\d.]+× the distortion of /);
-    expect(rulesComparison(scores, scores[0].key, MIN_VISIBLE_GAIN)).toMatch(/^The rules pick the same projection/);
   });
 
   it('quantify a measured switch', () => {

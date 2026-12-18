@@ -22,7 +22,7 @@ export function createSearch(root, { getGazetteer, onPick }) {
     if (g) return g.search(text);
     // Until the city list loads: preset places and coordinates only.
     const p = resolvePlace(text);
-    return p ? [{ kind: 'place', name: p.label, detail: '', lat: p.lat, lon: p.lon }] : [];
+    return p ? [{ kind: 'place', name: p.label, detail: '', lat: p.lat, lon: p.lon , zoom: p.zoom}] : [];
   }
 
   function render() {
@@ -60,7 +60,7 @@ export function createSearch(root, { getGazetteer, onPick }) {
 
   function pick(entry) {
     if (!entry) {
-      message.textContent = getGazetteer() ? 'No match.' : "No match yet. The city list is still loading; try a preset city or 'lat, lon'.";
+      message.textContent = getGazetteer() ? 'No match.' : "No match yet. The city list is still loading; try a preset continent or 'lat, lon'.";
       return;
     }
     input.value = entry.kind === 'coords' ? input.value : entry.name;

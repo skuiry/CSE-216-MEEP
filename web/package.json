@@ -9,7 +9,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "fixtures": "python3 scripts/gen_rules_fixture.py",
     "evaluate": "node scripts/evaluate.js",
     "build:cities": "node scripts/build-cities.js",
     "build:tiles": "node scripts/build-tiles.js"
