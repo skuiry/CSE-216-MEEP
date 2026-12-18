@@ -5,10 +5,13 @@
 // same way in every projection, so dragging stays continuous when the map
 // switches projections mid-gesture.
 
+import { ZOOM_MAX, ZOOM_MIN } from '../state.js';
+
 const validLonLat = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
 export function attachInteraction(canvas, { store, getView, previewView, onHover = () => {}, keyboard = true }) {
-  let drag = null;
+  const pointers = new Map();
+  let gesture = null;
 
   function panBy(dx, dy) {
     const view = getView();
@@ -22,7 +25,8 @@ export function attachInteraction(canvas, { store, getView, previewView, onHover
   /** Zoom by `factor`, keeping the point under (px, py) fixed on screen. */
   function zoomAt(px, py, factor) {
     const s = store.get();
-    const zoom = s.zoom * factor;
+    const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, s.zoom * factor));
+    if (zoom === s.zoom) return;
     const view = getView();
     if (!view) return;
     const g = view.projection.invert([px, py]);
@@ -42,27 +46,64 @@ export function attachInteraction(canvas, { store, getView, previewView, onHover
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
+  const startGesture = () => {
+    const active = [...pointers.values()];
+    if (active.length > 1) {
+      const [a, b] = active;
+      gesture = {
+        type: 'pinch',
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        distance: Math.hypot(b.x - a.x, b.y - a.y),
+      };
+    } else if (active.length === 1) {
+      gesture = { type: 'pan', x: active[0].x, y: active[0].y };
+    } else {
+      gesture = null;
+      canvas.classList.remove('dragging');
+    }
+  };
+
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.pointerType !== 'touch' && e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY };
+    const [x, y] = local(e);
+    pointers.set(e.pointerId, { x, y });
+    startGesture();
     canvas.classList.add('dragging');
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return onHover(local(e));
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    drag = { x: e.clientX, y: e.clientY };
-    if (dx || dy) panBy(dx, dy);
+    if (!pointers.has(e.pointerId)) return onHover(local(e));
+    const [x, y] = local(e);
+    pointers.set(e.pointerId, { x, y });
+
+    if (pointers.size > 1) {
+      const [a, b] = [...pointers.values()];
+      const centerX = (a.x + b.x) / 2;
+      const centerY = (a.y + b.y) / 2;
+      const distance = Math.hypot(b.x - a.x, b.y - a.y);
+      if (gesture?.type === 'pinch' && gesture.distance > 0) {
+        panBy(centerX - gesture.x, centerY - gesture.y);
+        zoomAt(centerX, centerY, distance / gesture.distance);
+      }
+      gesture = { type: 'pinch', x: centerX, y: centerY, distance };
+      return;
+    }
+
+    const previous = gesture;
+    gesture = { type: 'pan', x, y };
+    if (previous?.type === 'pan' && (x !== previous.x || y !== previous.y)) {
+      panBy(x - previous.x, y - previous.y);
+    }
   });
 
-  const endDrag = () => {
-    drag = null;
-    canvas.classList.remove('dragging');
+  const endGesture = (e) => {
+    pointers.delete(e.pointerId);
+    startGesture();
   };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerup', endGesture);
+  canvas.addEventListener('pointercancel', endGesture);
   canvas.addEventListener('pointerleave', () => onHover(null));
 
   canvas.addEventListener(
