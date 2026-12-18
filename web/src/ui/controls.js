@@ -4,7 +4,6 @@ import { LEVEL_NAMES, band, zoomLevel } from '../engine/rules.js';
 
 export function createControls(root, { store, zoomBy }) {
   const $ = (sel) => root.querySelector(sel);
-  const citySelect = $('#city');
   const status = {
     projection: $('#status-projection'),
     centre: $('#status-centre'),

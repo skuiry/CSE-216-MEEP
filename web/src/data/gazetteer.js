@@ -1,6 +1,6 @@
 // Offline place index: ~34,000 cities (GeoNames, population >= 15,000; built
 // by scripts/build-cities.js), the countries from Natural Earth, and the
-// prototype's preset continents.
+// preset continents.
 // Powers search-as-you-type and city labels.
 
 import { PLACES, parseCoords } from './search.js';

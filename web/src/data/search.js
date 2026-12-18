@@ -1,5 +1,4 @@
-// Place lookup: the fixed continent list, and "lat, lon"
-// parsing.
+// Place lookup: the fixed continent list, and "lat, lon" parsing.
 
 export const PLACES = {
   'North America': [47.4, -92.7, 0.33],
@@ -41,7 +40,7 @@ export function parseCoords(text) {
 }
 
 /**
- * Resolve free text to a place: "lat, lon", an exact city name, a prefix,
+ * Resolve free text to a place: "lat, lon", an exact continent name, a prefix,
  * or a substring (in that order). Returns { lat, lon, label } or null.
  */
 export function resolvePlace(text) {
