@@ -125,7 +125,7 @@ function makeFrame(now, view, transition) {
       pointProjection: drawProjection,
       state: s,
       data,
-      layers: { ...layers, tissot: layers.tissot && s.tissot },
+      layers: { ...layers, tissot: layers.tissot && s.tissot, heatmap: config(s).panel && s.heatmap },
       labels:
         layers.labels && detail
           ? {

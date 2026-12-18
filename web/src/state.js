@@ -12,6 +12,8 @@ export const DEFAULT_STATE = {
   zoom: 1,
   priority: 'shape',
   mode: 'use',
+  heatmap: false,
+  heatmapMetric: 'area',
   tissot: true, // distortion circles (Learn mode)
   split: false,
   rightLock: 'area/world',
@@ -30,6 +32,8 @@ export function normalize(s) {
     zoom: clamp(s.zoom, ZOOM_MIN, ZOOM_MAX),
     priority: s.priority === 'area' ? 'area' : 'shape',
     mode: s.mode in MODES ? s.mode : 'use',
+    heatmap: s.heatmap === true,
+    heatmapMetric: s.heatmapMetric === 'angle' ? 'angle' : 'area',
     tissot: s.tissot !== false,
     split: s.split === true,
     rightLock: typeof s.rightLock === 'string' ? s.rightLock || null : null,
@@ -69,6 +73,8 @@ export function stateFromHash(hash, fallback = DEFAULT_STATE) {
     zoom: num('z', fallback.zoom),
     priority: params.get('p') ?? fallback.priority,
     mode: params.get('mode') ?? fallback.mode,
+    heatmap: params.has('heat') ? params.get('heat') === '1' : (params.has('lat') ? false : fallback.heatmap),
+    heatmapMetric: params.get('hm') ?? (params.has('lat') ? 'area' : fallback.heatmapMetric),
     tissot: params.has('t') ? params.get('t') !== '0' : fallback.tissot,
     lock: params.has('lock') ? params.get('lock') : params.has('lat') ? null : fallback.lock,
     split: params.has('split') ? params.get('split') === '1' : params.has('lat') ? false : fallback.split,
@@ -89,6 +95,8 @@ export function hashFromState(s) {
   if (s.selector === 'measured') params.set('sel', 'measured');
   if (s.mode === 'learn') {
     params.set('t', s.tissot ? '1' : '0');
+    if (s.heatmap) params.set('heat', '1');
+    if (s.heatmapMetric === 'angle') params.set('hm', 'angle');
     if (s.lock) params.set('lock', s.lock);
     if (s.split) { params.set('split', '1'); params.set('right', s.rightLock ?? ''); }
   }
