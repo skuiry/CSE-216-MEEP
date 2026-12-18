@@ -546,8 +546,19 @@ body[data-page='about'] .bar.bottom { display: none; }
 #map-panes { position: absolute; inset: 0; display: flex; min-width: 0; }
 .map-pane { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
 .map-pane[hidden], .pane-label[hidden], #lp-split-options[hidden] { display: none; }
-#map-panes.split #right-pane::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--line); pointer-events: none; }
-/* Reserve space for the Learn controls rather than covering the left map. */
+#map-panes.split #right-pane::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #1f2a2d 0px 12px,
+    transparent 12px 24px
+  );
+  pointer-events: none;
+  z-index: 2;
+}
 #map.comparing #map-panes { left: min(344px, 40%); }
 #map.comparing #learn-panel { width: min(316px, calc(40% - 28px)); }
 #map.comparing:has(#learn-panel.collapsed) #map-panes { left: 0; }
