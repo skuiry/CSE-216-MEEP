@@ -395,6 +395,8 @@ table.scores .pick {
 .info-panel dt { font-weight: 600; }
 .info-panel dd { margin: 0 0 8px; }
 .info-panel p { margin: 0; }
+.info-panel ul { margin: 4px 0; padding-left: 18px; }
+.info-panel li + li { margin-top: 2px; }
 .info-panel code {
   white-space: nowrap;
   font: 12px ui-monospace, monospace;
