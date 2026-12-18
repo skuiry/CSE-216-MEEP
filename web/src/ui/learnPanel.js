@@ -6,6 +6,7 @@ import { CATALOG } from '../engine/projections.js';
 import { lockedText, measuredText, nextSwitches, rulesComparison, whyText } from '../engine/explain.js';
 import { MIN_VISIBLE_GAIN, familyKey } from '../engine/scoring.js';
 import { tissotGrid } from '../render/layers/tissot.js';
+import { HEATMAP_LEGENDS } from '../render/layers/heatmap.js';
 import { ZOOM_MAX, ZOOM_MIN } from '../state.js';
 
 const BAR_W = 268;
@@ -30,6 +31,12 @@ export function createLearnPanel(root, { store }) {
     cursorArea: $('#lp-cursor-area'),
     cursorAngle: $('#lp-cursor-angle'),
     cursorWhere: $('#lp-cursor-where'),
+    heatmap: $('#lp-heatmap'),
+    heatmapOptions: $('#lp-heatmap-options'),
+    heatmapGradient: $('#lp-heatmap-gradient'),
+    heatmapTicks: $('#lp-heatmap-ticks'),
+    heatmapNote: $('#lp-heatmap-note'),
+    heatmapTabs: root.querySelectorAll('[data-heatmap]'),
     tissot: $('#lp-tissot'),
     tissotNote: $('#lp-tissot-note'),
     lock: $('#lp-lock'),
@@ -52,6 +59,8 @@ export function createLearnPanel(root, { store }) {
     store.set({ lock: el.lock.value || null });
     el.lock.blur();
   });
+  el.heatmap.addEventListener('change', () => store.set({ heatmap: el.heatmap.checked }));
+  for (const tab of el.heatmapTabs) tab.addEventListener('click', () => store.set({ heatmapMetric: tab.dataset.heatmap }));
   el.tissot.addEventListener('change', () => store.set({ tissot: el.tissot.checked }));
   el.collapse.addEventListener('click', () => {
     const collapsed = panel.classList.toggle('collapsed');
@@ -113,6 +122,16 @@ export function createLearnPanel(root, { store }) {
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
+      el.heatmap.checked = state.heatmap;
+      el.heatmapOptions.hidden = !state.heatmap;
+      for (const tab of el.heatmapTabs) tab.setAttribute('aria-pressed', String(tab.dataset.heatmap === state.heatmapMetric));
+      const legend = HEATMAP_LEGENDS[state.heatmapMetric];
+      el.heatmapGradient.style.background = `linear-gradient(to right, ${legend.colors.join(', ')})`;
+      if (el.heatmapTicks.dataset.metric !== state.heatmapMetric) {
+        el.heatmapTicks.replaceChildren(...legend.ticks.map((tick) => Object.assign(document.createElement('span'), { textContent: tick })));
+        el.heatmapTicks.dataset.metric = state.heatmapMetric;
+      }
+      el.heatmapNote.textContent = legend.note;
       el.tissot.checked = state.tissot;
       el.tissotNote.textContent = `Every circle is ${Math.round(tissotGrid(state.zoom).radiusKm * 2)} km across on the ground.`;
       el.lock.value = view.locked ? state.lock : '';
