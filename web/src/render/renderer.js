@@ -4,6 +4,7 @@
 
 import { drawBase } from './layers/base.js';
 import { drawTissot } from './layers/tissot.js';
+import { createHeatmap } from './layers/heatmap.js';
 import { drawLabels } from './layers/labels.js';
 
 /**
@@ -14,6 +15,7 @@ import { drawLabels } from './layers/labels.js';
  */
 export function createRenderer(canvas, { getFrame, onFrame = () => {} }) {
   const ctx = canvas.getContext('2d');
+  const drawHeatmap = createHeatmap();
   let pending = false;
 
   function sizeCanvas(width, height) {
@@ -33,7 +35,7 @@ export function createRenderer(canvas, { getFrame, onFrame = () => {} }) {
     if (!frame) return;
     const t0 = performance.now();
     sizeCanvas(frame.width, frame.height);
-    drawBase(ctx, frame, frame.data, frame.layers);
+    drawBase(ctx, frame, frame.data, frame.layers, frame.layers.heatmap && !frame.animating ? () => drawHeatmap(ctx, frame) : null);
     if (frame.data && frame.layers.tissot) drawTissot(ctx, frame.projection, frame.state);
     if (frame.labels) {
       drawLabels(ctx, {

@@ -80,7 +80,7 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 How a view is scored:
 1. Take an 8×5 grid of ground points covering the viewport. The same points are used for every candidate.
 2. At each point, measure the distortion ellipse.
-3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
+3. Shape error is `ln(a/b)`, which is 0 for true angles. Area-scale error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
 4. The score weights the preserved property fully and the other at 0.35.
 
 The measured selector only switches when another projection is clearly better: 15% in Use mode, 5% in Learn, and always by a visible amount.
@@ -190,3 +190,6 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 2. ~~Learn mode: distortion circles, animated projection transitions, why-panel, lock projection~~
 3. ~~Distortion scoring: measure each candidate projection over the viewport and pick the lowest~~
 4. ~~More detail when zoomed in (50m/10m data) and search for any place~~
+
+### Compare two projections
+In Learn mode, enable **Compare two projections** under the projection lock. Select a fixed projection or **Automatic (MEEP chooses)** independently for each pane, either in the Learn sidebar or in the dropdown above each map. The dropdowns stay synchronized and display the active projection when automatic selection is enabled. Drag or zoom either pane: both use the same geographic centre and zoom. The existing priority and rules/measured controls apply to automatic panes; the distortion circles apply to both. The mean-error comparison is for the two target projections; the detailed explanation and cursor readout below describe the left map. Disable the checkbox to return to the original single-map view. Comparison choices are included in the Learn-mode URL.

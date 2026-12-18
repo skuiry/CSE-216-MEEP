@@ -53,10 +53,11 @@ export function createControls(root, { store, zoomBy }) {
   }
 
   /* Reflect state + chosen projection in the UI. */
-  function update(state, view) {
+  function update(state, view, rightView = null) {
+    const allLocked = view.locked && (!rightView || rightView.locked);
     const aboutOpen = document.body.dataset.page === 'about'; // the About tab is pressed instead (ui/about.js)
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(!aboutOpen && button.dataset.mode === state.mode));
-    status.projection.textContent = view.locked ? `Locked: ${view.name}` : view.name;
+    status.projection.textContent = rightView ? `${view.name.split(" (")[0]} / ${rightView.name.split(" (")[0]}` : view.locked ? `Locked: ${view.name}` : view.name;
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
@@ -67,12 +68,12 @@ export function createControls(root, { store, zoomBy }) {
     status.context.textContent = `${region} band · ${LEVEL_NAMES[level]} scale · zoom ${state.zoom.toFixed(2)}×${view.source === 'measured' ? ' · measured' : ''}`;
 
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
-      radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);
-      radio.disabled = view.locked; // a locked projection fixes what is preserved
+      radio.checked = radio.value === (allLocked && !rightView ? view.family.priority : state.priority);
+      radio.disabled = allLocked; // a locked projection fixes what is preserved
     }
     for (const radio of root.querySelectorAll('input[name="selector"]')) {
       radio.checked = radio.value === state.selector;
-      radio.disabled = view.locked;
+      radio.disabled = allLocked;
     }
   }
 
