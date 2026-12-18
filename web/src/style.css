@@ -550,12 +550,8 @@ body[data-page='about'] .bar.bottom { display: none; }
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 3px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #1f2a2d 0px 12px,
-    transparent 12px 24px
-  );
+  width: 1px;
+  background: #3d5056;
   pointer-events: none;
   z-index: 2;
 }
