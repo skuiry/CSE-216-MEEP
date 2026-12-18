@@ -10,7 +10,7 @@ export const HEATMAP_LEGENDS = {
     note: 'Blue: compression; red: expansion relative to nominal scale. Neutral: 1×. Hidden during projection transitions.',
   },
   angle: {
-    colors: ['#ffffcc', '#fed976', '#fd8d3c', '#e31a1c', '#800026'],
+    colors: ['#ffffff', '#fed976', '#fd8d3c', '#e31a1c', '#800026'],
     ticks: ['0°', '15°', '30°', '45°', '60°+'],
     note: 'Maximum local angular error; darker means more distortion. Hidden during projection transitions.',
   },
