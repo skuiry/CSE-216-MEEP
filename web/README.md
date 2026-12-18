@@ -80,7 +80,7 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 How a view is scored:
 1. Take an 8×5 grid of ground points covering the viewport. The same points are used for every candidate.
 2. At each point, measure the distortion ellipse.
-3. Shape error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
+3. Area error is `ln(a/b)`, which is 0 for true angles. Size error is `|ln(ab/G²)|`, which is 0 when areas are scaled equally everywhere. G is the view's typical scale, so the score measures distortion *across the view*, not zoom.
 4. The score weights the preserved property fully and the other at 0.35.
 
 The measured selector only switches when another projection is clearly better: 15% in Use mode, 5% in Learn, and always by a visible amount.
