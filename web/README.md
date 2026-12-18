@@ -26,7 +26,7 @@ Other commands:
 
 **Deploy:** `.github/workflows/deploy.yml` tests, builds and publishes the site to GitHub Pages on every push to `main`. One-time setup: in the repo's Settings → Pages, set Source to "GitHub Actions". `vite.config.js` uses relative paths (`base: './'`) so the site works from the repo's subfolder.
 
-**Controls:** drag to pan, scroll or double-click to zoom (shift + double-click zooms out), `+`/`-` and the arrow keys, the preset city list, the search box, and Shape/Area. The search box takes a city, a country, or `lat, lon`, and suggests matches as you type. The URL keeps the current view, so you can bookmark or share a link to it. The ⓘ button in the bottom bar explains each control.
+**Controls:** drag with a mouse or one finger to pan; pinch with two fingers to zoom on smartphones. You can also scroll or double-click to zoom (shift + double-click zooms out), use the on-map `+`/`−` buttons, or use the keyboard's `+`/`−` keys and arrow keys. The preset city list, search box, and Shape/Area controls work on touch devices too. The search box takes a city, a country, or `lat, lon`, and suggests matches as you type. The URL keeps the current view, so you can bookmark or share a link to it. The ⓘ button in the bottom bar explains each control.
 
 ## The rules
 

@@ -608,5 +608,61 @@ body[data-page='about'] .bar.bottom { display: none; }
 .heatmap-tabs { display: flex; gap: 4px; margin: 8px 0; }
 .heatmap-tabs button { flex: 1; border: 1px solid #a9b8bc; border-radius: 5px; padding: 5px; background: #fff; color: #263a40; cursor: pointer; font: inherit; }
 .heatmap-tabs button[aria-pressed="true"] { background: #315c68; color: white; border-color: #315c68; }
+
+@media (max-width: 640px) {
+  html, body { height: 100%; }
+  body { height: 100dvh; min-height: 100dvh; }
+
+  .bar.top {
+    gap: 8px 12px;
+    padding: 8px 10px;
+  }
+  h1 { font-size: 15px; }
+  h1 span { font-size: 12px; }
+  .status {
+    flex: 1 0 100%;
+    gap: 4px 10px;
+    font-size: 11px;
+  }
+
+  .zoom { right: 10px; top: 10px; z-index: 4; }
+  .zoom button {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+
+  .bar.bottom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+    max-height: 36dvh;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+  #city { width: 100%; min-width: 0; }
+  #search { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  #search-input { width: 100%; min-width: 0; }
+  .priority { gap: 4px 8px; flex-wrap: wrap; }
+  .priority label { white-space: nowrap; }
+  .info-button { width: 36px; height: 36px; font-size: 15px; }
+  .perf { margin-left: 0; text-align: right; }
+  #message:empty { display: none; }
+
+  #learn-panel {
+    top: 10px;
+    left: 10px;
+    bottom: 10px;
+    width: min(316px, calc(100% - 20px));
+  }
+  #map.comparing #map-panes { left: 0; }
+  #map.comparing #learn-panel { width: min(316px, calc(100% - 20px)); }
+  #map.comparing:has(#learn-panel.collapsed) #map-panes { left: 0; }
+
+  .pane-label { top: 10px; left: 8px; right: 8px; }
+  #right-label { right: 48px; }
+  #toast { max-width: calc(100% - 80px); }
+}
 .heatmap-gradient { height: 12px; border-radius: 3px; border: 1px solid #a9b8bc; }
 .heatmap-ticks { display: flex; justify-content: space-between; font-size: 11px; margin-top: 3px; }
