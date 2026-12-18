@@ -23,7 +23,10 @@
     </header>
 
     <main id="map">
-      <canvas aria-label="Adaptive world map. Drag to pan, scroll to zoom."></canvas>
+      <div id="map-panes">
+        <div class="map-pane" id="left-pane"><canvas aria-label="Left map. Drag to pan, scroll to zoom."></canvas><div class="pane-label" id="left-label" hidden><label for="left-projection-select">Left:</label><select id="left-projection-select" aria-label="Left map projection"><option value="">Automatic (MEEP chooses)</option></select></div></div>
+        <div class="map-pane" id="right-pane" hidden><canvas aria-label="Right comparison map. Drag to pan, scroll to zoom."></canvas><div class="pane-label" id="right-label"><label for="right-projection-select">Right:</label><select id="right-projection-select" aria-label="Right map projection"><option value="">Automatic (MEEP chooses)</option></select></div></div>
+      </div>
       <div class="zoom">
         <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
         <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
@@ -34,6 +37,18 @@
       <aside id="learn-panel" hidden aria-label="How MEEP chose this projection">
         <button id="lp-collapse" class="collapse" type="button" aria-expanded="true">Hide ◂</button>
         <div class="lp-body">
+          <section>
+            <label class="eyebrow" for="lp-lock" id="lp-lock-label">Lock a projection</label>
+            <select id="lp-lock"><option value="">Automatic (MEEP chooses)</option></select>
+            <label class="check"><input id="lp-split" type="checkbox" /> Compare two projections</label>
+            <div id="lp-split-options" hidden>
+              <label class="eyebrow" for="lp-right-lock">Right projection</label>
+              <select id="lp-right-lock"><option value="">Automatic (MEEP chooses)</option></select>
+              <p class="muted small">Both maps share their geographic centre and zoom. Drag or zoom either map.</p>
+              <table class="distortion"><thead><tr><th>Mean error</th><th>Angles</th><th>Sizes</th></tr></thead><tbody id="lp-split-scores"></tbody></table>
+              <p class="muted small" id="lp-inspected">Details below refer to the left map.</p>
+            </div>
+          </section>
           <section>
             <div class="eyebrow">Projection</div>
             <h2><span id="lp-name"></span> <span id="lp-property" class="tag"></span></h2>
@@ -86,12 +101,7 @@
             <p id="lp-compare" class="small"></p>
           </section>
 
-          <section>
-            <label class="eyebrow" for="lp-lock">Lock a projection</label>
-            <select id="lp-lock">
-              <option value="">Automatic (MEEP chooses)</option>
-            </select>
-          </section>
+
         </div>
       </aside>
     </main>

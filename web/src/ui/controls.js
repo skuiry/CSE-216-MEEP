@@ -66,10 +66,11 @@ export function createControls(root, { store, zoomBy }) {
    * Reflect state + chosen projection in the UI. `nearest` is the closest
    * place ({ name, detail, km }) from the gazetteer once it has loaded.
    */
-  function update(state, view, nearest = null) {
+  function update(state, view, nearest = null, rightView = null) {
+    const allLocked = view.locked && (!rightView || rightView.locked);
     const aboutOpen = document.body.dataset.page === 'about'; // the About tab is pressed instead (ui/about.js)
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(!aboutOpen && button.dataset.mode === state.mode));
-    status.projection.textContent = view.locked ? `Locked: ${view.name}` : view.name;
+    status.projection.textContent = rightView ? `${view.name.split(" (")[0]} / ${rightView.name.split(" (")[0]}` : view.locked ? `Locked: ${view.name}` : view.name;
     const ns = state.lat < 0 ? 'S' : 'N';
     const ew = state.lon < 0 ? 'W' : 'E';
     status.centre.textContent = `${Math.abs(state.lat).toFixed(1)}°${ns} ${Math.abs(state.lon).toFixed(1)}°${ew}`;
@@ -84,12 +85,12 @@ export function createControls(root, { store, zoomBy }) {
     status.near.title = near.detail ? `${near.name}, ${near.detail}` : near.name;
 
     for (const radio of root.querySelectorAll('input[name="priority"]')) {
-      radio.checked = radio.value === (view.locked ? view.family.priority : state.priority);
-      radio.disabled = view.locked; // a locked projection fixes what is preserved
+      radio.checked = radio.value === (allLocked && !rightView ? view.family.priority : state.priority);
+      radio.disabled = allLocked; // a locked projection fixes what is preserved
     }
     for (const radio of root.querySelectorAll('input[name="selector"]')) {
       radio.checked = radio.value === state.selector;
-      radio.disabled = view.locked;
+      radio.disabled = allLocked;
     }
   }
 

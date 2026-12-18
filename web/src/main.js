@@ -21,10 +21,18 @@ import { countryLabels } from './render/layers/labels.js';
 import { modeConfig } from './modes.js';
 
 const mapEl = document.querySelector('#map');
-const canvas = document.querySelector('#map canvas');
+const panes = document.querySelector('#map-panes');
+const leftPane = document.querySelector('#left-pane');
+const rightPane = document.querySelector('#right-pane');
+const canvas = leftPane.querySelector('canvas');
+const rightCanvas = rightPane.querySelector('canvas');
+const leftLabel = document.querySelector('#left-label');
 
 const store = createStore(stateFromHash(location.hash));
 const transition = createTransition();
+let rightTransition = createTransition();
+let rightFamily = null;
+let rightView = null;
 let family = null; // last committed automatic family, feeds the hysteresis
 let view = null; // target view: what the map is (or is morphing) toward
 let detail = null; // picks 110m / 50m / 10m geometry per view (data/loader.js)
@@ -32,14 +40,16 @@ let gazetteer = null; // offline place index, loaded after the map (data/gazette
 let lastSwitch = null; // { reason, to } for the Learn panel
 let hoverPx = null; // cursor position over the map, for the distortion readout
 
-const size = () => [mapEl.clientWidth, mapEl.clientHeight];
+const size = () => [Math.max(1, leftPane.clientWidth), Math.max(1, leftPane.clientHeight)];
+const rightSize = () => [Math.max(1, rightPane.clientWidth), Math.max(1, rightPane.clientHeight)];
+const comparing = s => s.mode === "learn" && s.split;
 const config = (s = store.get()) => modeConfig(s.mode);
 // Locking is a Learn-mode tool; Use mode is always automatic. Learn mode also
 // scores every candidate for its leaderboard, whichever selector is active.
-const viewOptions = (s) => ({
+const viewOptions = (s, lock = s.lock) => ({
   hysteresis: config(s).hysteresis,
   scoreMargin: config(s).scoreMargin,
-  lock: config(s).panel ? s.lock : null,
+  lock: config(s).panel ? lock : null,
   withScores: config(s).panel,
 });
 
@@ -47,6 +57,7 @@ let prevState = store.get();
 
 /** Why the projection changed between two views (for the Learn-mode note). */
 function reasonFor(prev, next, before, now) {
+  if (prev.locked && next.locked) return 'Locked projection changed';
   if (prev.locked !== next.locked) return next.locked ? 'Projection locked' : 'Automatic selection back on';
   if (before.selector !== now.selector) {
     return now.selector === 'measured' ? 'Now choosing by measured distortion' : 'Now choosing by rules';
@@ -74,14 +85,23 @@ function recompute() {
     lastSwitch = { reason, to: view.name };
     if (config(s).panel) learnPanel.announce(reason, view.name);
   }
+  if (comparing(s)) {
+    if (s.selector !== prevState.selector || !rightView) rightFamily = null;
+    rightView = computeView(s, rightFamily, ...rightSize(), viewOptions(s, s.rightLock));
+    rightFamily = rightView.locked ? null : rightView.family;
+    rightTransition.observe(rightView.family, performance.now(), config(s).transitionMs);
+  } else {
+    rightView = null;
+    rightFamily = null;
+    rightTransition = createTransition();
+  }
   prevState = s;
 }
 
 /** Same as recompute() but without committing the family (no hysteresis side effects). */
 const previewView = (state) => computeView(state, family, ...size(), viewOptions(state));
 
-const renderer = createRenderer(canvas, {
-  getFrame(now) {
+function makeFrame(now, view, transition) {
     if (!view) return null;
     const s = store.get();
     const layers = config(s).layers;
@@ -118,9 +138,18 @@ const renderer = createRenderer(canvas, {
           : null,
       animating: transition.active(now),
     };
-  },
-  onFrame: (ms) => controls.showFrameTime(ms),
+}
+const renderer = createRenderer(canvas, {
+  getFrame: now => makeFrame(now, view, transition),
+  onFrame: ms => controls.showFrameTime(ms),
 });
+const rightRenderer = createRenderer(rightCanvas, {
+  getFrame: now => makeFrame(now, rightView, rightTransition),
+});
+function requestMaps() {
+  renderer.request();
+  if (rightView) rightRenderer.request();
+}
 
 const { zoomAt } = attachInteraction(canvas, {
   store,
@@ -130,6 +159,14 @@ const { zoomAt } = attachInteraction(canvas, {
     hoverPx = px;
     if (config().panel) updateDistortion();
   },
+});
+
+attachInteraction(rightCanvas, {
+  store,
+  getView: () => rightView,
+  previewView: state => computeView(state, rightFamily, ...rightSize(), viewOptions(state, state.rightLock)),
+  keyboard: false,
+  onHover() { /* The existing detailed readout explicitly describes the left map. */ },
 });
 
 const controls = createControls(document.body, {
@@ -167,13 +204,18 @@ function updateDistortion() {
 
 let hashTimer = 0;
 function onChange(state) {
+  const split = comparing(state);
+  panes.classList.toggle('split', split);
+  mapEl.classList.toggle('comparing', split);
+  rightPane.hidden = !split;
+  leftLabel.hidden = !split;
   recompute();
-  renderer.request();
-  controls.update(state, view, gazetteer?.nearest(state.lat, state.lon));
+  requestMaps();
+  controls.update(state, view, gazetteer?.nearest(state.lat, state.lon), rightView);
   const learn = config(state).panel;
   learnPanel.show(learn);
   if (learn) {
-    learnPanel.update(state, view, config(state), lastSwitch);
+    learnPanel.update(state, view, config(state), lastSwitch, rightView);
     updateDistortion();
   }
   clearTimeout(hashTimer);
@@ -182,15 +224,17 @@ function onChange(state) {
 
 store.subscribe(onChange);
 window.addEventListener('hashchange', () => store.set(stateFromHash(location.hash, store.get())));
-new ResizeObserver(() => onChange(store.get())).observe(mapEl);
+const resizeObserver = new ResizeObserver(() => onChange(store.get()));
+resizeObserver.observe(mapEl);
+resizeObserver.observe(leftPane);
 
 onChange(store.get());
 const BASE_URL = import.meta.env.BASE_URL; // './' (see vite.config.js)
 
-loadDetail(`${BASE_URL}data/tiles/`, { onLoad: () => renderer.request() })
+loadDetail(`${BASE_URL}data/tiles/`, { onLoad: requestMaps })
   .then((d) => {
     detail = d;
-    renderer.request();
+    requestMaps();
     // Then, in the background: the city list (~0.7 MB) and 50m countries for
     // search, "Near ..." and labels.
     return Promise.all([
