@@ -12,6 +12,8 @@ import { DETAIL_LEVELS, detailLevel } from '../src/data/loader.js';
 import { createGazetteer, fold } from '../src/data/gazetteer.js';
 import { fitFeature, mainPolygons } from '../src/engine/fit.js';
 import { countryLabels, minPopulation, placeLabels } from '../src/render/layers/labels.js';
+import { PLACES } from '../src/data/search.js';
+
 
 const require = createRequire(import.meta.url);
 const atlas = (name) => JSON.parse(readFileSync(require.resolve(`world-atlas/${name}`), 'utf8'));
@@ -173,7 +175,8 @@ describe('gazetteer search', () => {
 
   it('knows ~34,000 cities plus countries and preset places', () => {
     expect(gazetteer.cityCount).toBeGreaterThan(30000);
-    expect(gazetteer.search('mcmurdo')[0].name).toBe('McMurdo Station');
+    expect(top('asia')).toMatchObject({ kind: 'place', name: 'Asia', zoom: PLACES.Asia[2] });
+    expect(top('afr').name).toBe('Africa');
   });
 
   it('ranks exact names first, then prefixes, bigger places first', () => {

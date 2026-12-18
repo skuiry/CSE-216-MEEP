@@ -148,7 +148,7 @@ function goTo(entry) {
   } else if (entry.kind === 'city') {
     store.set({ lat: entry.lat, lon: entry.lon, zoom: Math.max(s.zoom, 5) });
   } else {
-    store.set({ lat: entry.lat, lon: entry.lon });
+    store.set({ lat: entry.lat, lon: entry.lon, ...(entry.zoom? {zoom: entry.zoom }: {}) });
   }
 }
 const search = createSearch(document.body, { getGazetteer: () => gazetteer, onPick: goTo });

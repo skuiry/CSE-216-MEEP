@@ -1,6 +1,6 @@
 // Offline place index: ~34,000 cities (GeoNames, population >= 15,000; built
 // by scripts/build-cities.js), the countries from Natural Earth, and the
-// prototype's preset continents (North Pole, McMurdo Station, ...).
+// prototype's preset continents.
 // Powers search-as-you-type and city labels.
 
 import { PLACES } from './search.js';
@@ -81,9 +81,8 @@ export function createGazetteer(data, countries = null) {
     }
   }
 
-  const taken = new Set(entries.map((e) => e.keys[0]));
-  for (const [name, [lat, lon]] of Object.entries(PLACES)) {
-    if (!taken.has(fold(name))) entries.push({ kind: 'place', name, detail: 'Place', lat, lon, pop: 1e7, keys: [fold(name)] });
+  for (const [name, [lat, lon, zoom]] of Object.entries(PLACES)) {
+    entries.push({ kind: 'place', name, detail: 'Continent', lat, lon, zoom, pop: 1e7, keys: [fold(name)] });
   }
 
   for (const e of entries) e.words = e.keys.flatMap(words);
