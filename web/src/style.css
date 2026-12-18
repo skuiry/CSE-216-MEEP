@@ -594,7 +594,7 @@ body[data-page='about'] .bar.bottom { display: none; }
   max-width: min(560px, calc(100% - 20px));
 }
 
-/* In collapsed comparison mode, leave the reopen button its own row. */
+/* Collapsed: put the left dropdown just right of the "Explain ▸" button, on the same row. */
 #map.comparing:has(#learn-panel.collapsed) #left-label {
   left: calc(var(--lp-collapsed-edge) + var(--pane-pad));
 }
