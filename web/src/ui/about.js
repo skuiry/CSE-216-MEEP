@@ -1,3 +1,4 @@
+import { SNYDER_ADDITIONS } from '../engine/snyder.js';
 // The About page: how MEEP measures projections, what each projection is good
 // for, and how distortion is measured.
 //
@@ -28,6 +29,7 @@ const tag = (property) => `<span class="tag" data-kind="${property}">${property}
  * What each projection is good at and what to watch out for.
  */
 export const PROJECTION_NOTES = {
+  ...Object.fromEntries(SNYDER_ADDITIONS.map(spec => [`snyder/${spec.id}`, { good: spec.good, watch: spec.watch, view: spec.view }])),
   'shape/world': { //Robinson
     good: 'A familiar picture of the whole world. Shapes and sizes are both a little off everywhere, but nothing is badly wrong.',
     watch: 'Nothing is exactly true: it is neither conformal nor equal-area. The poles are drawn as lines.',
@@ -213,7 +215,7 @@ export function aboutHtml() {
 
   <section id="about-measured">
     <h2>Choosing by measurement</h2>
-    <p>MEEP scores all ${CATALOG.length} projections on the current
+    <p>MEEP considers all ${CATALOG.length} projections (domain-limited candidates are excluded when the view exceeds their valid range) on the current
     view, then uses the lowest score.</p>
     <ol class="steps">
       <li><strong>Sample the view.</strong> Take a grid of ${SAMPLE_GRID[0]} × ${SAMPLE_GRID[1]} = ${n} points spread over the

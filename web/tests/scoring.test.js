@@ -74,7 +74,7 @@ describe('scoreCandidates', () => {
 
   it('returns every candidate, best first', () => {
     const scores = scoreCandidates(view(-33.9, 151.2, 0.8), W, H);
-    expect(scores).toHaveLength(10);
+    expect(scores).toHaveLength(13);
     for (let i = 1; i < scores.length; i++) expect(scores[i].score).toBeGreaterThanOrEqual(scores[i - 1].score);
   });
 });
@@ -127,7 +127,7 @@ describe('measured explanations', () => {
 
   it('describe the pick and what distortion remains', () => {
     const text = measuredText(scores[0], scores.length);
-    expect(text).toMatch(/^Measured: of all 10 projections/);
+    expect(text).toMatch(/^Measured: of all 13 projections/);
     expect(text).toMatch(/Angles are true|Areas are true|Angles are off/);
   });
 

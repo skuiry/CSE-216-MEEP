@@ -43,8 +43,8 @@ Switch with **Use / Learn** at the top. The **About** tab next to them explains 
 - **Why it switches:** where the centre sits on the latitude and zoom bars, the switch points that apply from here, and what the next switch in each direction would be. Some thresholds don't change the projection at the current scale, and those are marked "no change at this scale".
 - **Distortion:** the area factor (×1 = true area) and the largest angle error (0° = true shapes), at the map centre and under the cursor. Both are measured numerically from the projection (`src/engine/distortion.js`). Values with clearly visible distortion are highlighted.
 - **Distortion circles:** identical circles on the ground (Tissot's indicatrices). A stretched circle means shapes are distorted there; a bigger or smaller one means areas are. The grid spacing adapts to the zoom.
-- **How all 10 score in this view:** a leaderboard of measured distortion for every projection, with the current, best, choice highlighted.
-- **Lock a projection:** fix any of the 10 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
+- **How all 13 score in this view:** a leaderboard of measured distortion for every projection, with the current, best, choice highlighted.
+- **Lock a projection:** fix any of the 13 projections and pan somewhere it wasn't designed for. For example, lock Mercator and pan to Greenland. A locked view is part of the link, so you can share a specific lesson.
 - **Compare two projections:** tick it under the projection lock to split the map into two panes. Choose a fixed projection or **Automatic (MEEP chooses)** for each pane, in the panel or in the dropdown above each map; both stay in sync. Both panes share the same centre and zoom, so dragging or zooming either one moves both. The priority setting applies to automatic panes, and the distortion circles and heatmap show on both. The mean-error table compares the two panes; the rest of the panel describes the left map. The comparison is part of the Learn-mode link.
 ## MEEP Projection Distortion Calculation
 
@@ -58,7 +58,11 @@ How a view is scored:
 
 MEEP switches when another projection scores lower: at least by 0.3% in Use mode or 0.1% in Learn. The small margin only stops the map flipping between two projections that are practically tied.
 
-### Evaluation (`npm run evaluate`, full report in [EVALUATION.md](EVALUATION.md))
+### Snyder candidate expansion
+Three projections were admitted after testing 17 additional spherical variants: Transverse Mercator, Bonne, and Eckert IV. See [SNYDER_SCREENING.md](SNYDER_SCREENING.md) for the benchmark, specific winning scenarios, and caveats. Run `npm run screen:snyder` to repeat the screen and `npm run check:snyder` for the engine regression checks.
+
+### Original 10-projection evaluation (historical baseline, [EVALUATION.md](EVALUATION.md))
+The results below predate the expansion; run `npm run evaluate` for the current catalog.
 - **Adapting beats any single projection:** the lowest score per view averages 0.074 (shape) and 0.073 (area), against 0.123 for the best single projection (Mercator) and 0.109 (Albers).
 - **What each view favours:** for shape, Mercator at world zoom, the Lambert conformal conic at hemisphere zoom, and the conic or Stereographic closer in. For area, Equal Earth or Lambert cylindrical, then Albers, then Lambert azimuthal.
 - **The live map shows the lowest-scoring projection in 99.8–99.9% of frames** in simulated sessions, about 6 switches per 100 frames. With the old 15% margin it was 95%.

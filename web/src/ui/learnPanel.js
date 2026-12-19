@@ -139,7 +139,7 @@ export function createLearnPanel(root, { store }) {
         el.splitScores.replaceChildren(...[view, rightView].map((v, i) => {
           const score = v.scores?.find(s => s.key === familyKey(v.family));
           const row = document.createElement('tr');
-          for (const [j, value] of [i ? 'Right' : 'Left', score ? `${score.angle.toFixed(1)}°` : '—', score && Number.isFinite(score.area) ? `${(score.area * 100).toFixed(1)}%` : '—'].entries()) {
+          for (const [j, value] of [i ? 'Right' : 'Left', score && Number.isFinite(score.angle) && !score.unavailable ? `${score.angle.toFixed(1)}°` : '—', score && Number.isFinite(score.area) ? `${(score.area * 100).toFixed(1)}%` : '—'].entries()) {
             const cell = document.createElement(j ? 'td' : 'th'); cell.textContent = value; row.append(cell);
           }
           return row;
@@ -178,18 +178,18 @@ function renderScores(tbody, scores, currentKey) {
       name.scope = 'row';
       name.textContent = `${rank}. ${s.name.replace(/\s*\(.*\)/, '')}`;
       const angle = document.createElement('td');
-      angle.textContent = `${s.angle.toFixed(1)}°`;
+      angle.textContent = Number.isFinite(s.angle) && !s.unavailable ? `${s.angle.toFixed(1)}°` : "—";
       const area = document.createElement('td');
       area.textContent = Number.isFinite(s.area) ? `${(s.area * 100).toFixed(s.area < 0.1 ? 1 : 0)}%` : '—';
       const bar = document.createElement('td');
       bar.className = 'score';
       const fill = document.createElement('span');
-      fill.style.width = `${Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
+      fill.style.width = `${s.unavailable ? 0 : Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
       bar.append(fill);
       // bar.title = `score ${scoreText(s.score)} (lower is better)`;
       const value = document.createElement('td');
       value.className = 'value';
-      value.textContent = scoreText(s.score);
+      value.textContent = s.unavailable ? "N/A" : scoreText(s.score);
       row.append(name, angle, area, value, bar);
       return row;
     }),

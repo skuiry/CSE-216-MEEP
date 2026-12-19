@@ -1,3 +1,5 @@
+> Historical baseline: this report was generated before the three Snyder additions. See [SNYDER_SCREENING.md](SNYDER_SCREENING.md) for the expansion benchmark.
+
 # MEEP distortion evaluation
 
 3600 random views (200 per band × zoom level × 2 priorities, seed 1), 1280×760 viewport, 10 candidate projections. Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a 8×5 grid of points in view (lower is better; see src/engine/scoring.js). Scored in 1.4 s, plus 3.2 s for 12000 simulated frames.

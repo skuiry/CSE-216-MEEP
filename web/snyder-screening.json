@@ -1,0 +1,339 @@
+{
+  "count": 4080,
+  "results": {
+    "transverse-mercator": {
+      "id": "transverse-mercator",
+      "name": "Transverse Mercator",
+      "property": "conformal",
+      "page": 48,
+      "maxRadius": 80,
+      "priority": "shape",
+      "form": "a conformal cylinder touching the central meridian",
+      "good": "North–south extended views around the central meridian.",
+      "watch": "Sizes grow away from the central meridian. Automatic selection excludes views whose reference corners extend beyond 80° from the centre.",
+      "view": {
+        "lat": -10,
+        "lon": 179,
+        "zoom": 0.8
+      },
+      "beats": {
+        "shape": 292,
+        "area": 0
+      },
+      "wins": {
+        "shape": 292,
+        "area": 0
+      },
+      "examples": {
+        "shape": {
+          "lat": -10,
+          "lon": 179,
+          "zoom": 0.8,
+          "width": 760,
+          "height": 1280,
+          "priority": "shape",
+          "old": "shape/overview",
+          "oldScore": 0.06342047241915626,
+          "newScore": 0.03720810306926665,
+          "gain": 0.41331084979386123,
+          "denseBase": 0.06567322916878232,
+          "denseWin": 0.03826680051729759
+        }
+      }
+    },
+    "oblique-mercator": {
+      "id": "oblique-mercator",
+      "name": "Oblique Mercator (45° aspect)",
+      "property": "conformal",
+      "page": 66,
+      "maxRadius": 80,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "miller": {
+      "id": "miller",
+      "name": "Miller cylindrical",
+      "property": "compromise",
+      "page": 86,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "equidistant-cylindrical": {
+      "id": "equidistant-cylindrical",
+      "name": "Equidistant cylindrical",
+      "property": "compromise",
+      "page": 90,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "cassini": {
+      "id": "cassini",
+      "name": "Cassini",
+      "property": "compromise",
+      "page": 92,
+      "maxRadius": 55,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "equidistant-conic": {
+      "id": "equidistant-conic",
+      "name": "Equidistant conic",
+      "property": "compromise",
+      "page": 111,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "polyconic": {
+      "id": "polyconic",
+      "name": "Polyconic",
+      "property": "compromise",
+      "page": 124,
+      "beats": {
+        "shape": 4,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "bonne": {
+      "id": "bonne",
+      "name": "Bonne",
+      "property": "equal-area",
+      "page": 138,
+      "priority": "area",
+      "form": "an equal-area pseudoconic projection",
+      "good": "Regional and broad views where preserving area and reducing angular distortion are both important.",
+      "watch": "Shapes deform away from the standard parallel and central meridian. The standard parallel follows the view centre.",
+      "view": {
+        "lat": 35,
+        "lon": 179,
+        "zoom": 0.4
+      },
+      "beats": {
+        "shape": 0,
+        "area": 156
+      },
+      "wins": {
+        "shape": 0,
+        "area": 148
+      },
+      "examples": {
+        "area": {
+          "lat": 35,
+          "lon": 179,
+          "zoom": 0.4,
+          "width": 760,
+          "height": 1280,
+          "priority": "area",
+          "old": "area/world",
+          "oldScore": 0.22372218483675696,
+          "newScore": 0.17935100792965075,
+          "gain": 0.1983315912075616,
+          "denseBase": 0.22388698931841847,
+          "denseWin": 0.20238017725596083
+        }
+      }
+    },
+    "orthographic": {
+      "id": "orthographic",
+      "name": "Orthographic",
+      "property": "compromise",
+      "page": 145,
+      "maxRadius": 80,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "gnomonic": {
+      "id": "gnomonic",
+      "name": "Gnomonic",
+      "property": "compromise",
+      "page": 164,
+      "maxRadius": 75,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "vertical-perspective": {
+      "id": "vertical-perspective",
+      "name": "Vertical perspective",
+      "property": "compromise",
+      "page": 169,
+      "maxRadius": 70,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "azimuthal-equidistant": {
+      "id": "azimuthal-equidistant",
+      "name": "Azimuthal equidistant",
+      "property": "compromise",
+      "page": 191,
+      "maxRadius": 170,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "van-der-grinten": {
+      "id": "van-der-grinten",
+      "name": "Van der Grinten",
+      "property": "compromise",
+      "page": 239,
+      "beats": {
+        "shape": 0,
+        "area": 0
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "sinusoidal": {
+      "id": "sinusoidal",
+      "name": "Sinusoidal",
+      "property": "equal-area",
+      "page": 243,
+      "beats": {
+        "shape": 0,
+        "area": 10
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "mollweide": {
+      "id": "mollweide",
+      "name": "Mollweide",
+      "property": "equal-area",
+      "page": 249,
+      "beats": {
+        "shape": 0,
+        "area": 18
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    },
+    "eckert-iv": {
+      "id": "eckert-iv",
+      "name": "Eckert IV",
+      "property": "equal-area",
+      "page": 253,
+      "priority": "area",
+      "form": "an equal-area pseudocylindrical world map",
+      "good": "Broad, low-latitude world views that benefit from true relative areas.",
+      "watch": "Angles and shapes deform toward the edges and poles.",
+      "view": {
+        "lat": 0,
+        "lon": 179,
+        "zoom": 0.32
+      },
+      "beats": {
+        "shape": 0,
+        "area": 216
+      },
+      "wins": {
+        "shape": 0,
+        "area": 34
+      },
+      "examples": {
+        "area": {
+          "lat": 0,
+          "lon": 179,
+          "zoom": 0.32,
+          "width": 640,
+          "height": 760,
+          "priority": "area",
+          "old": "area/world",
+          "oldScore": 0.23222609189719207,
+          "newScore": 0.22696946681440744,
+          "gain": 0.022635807371342964,
+          "denseBase": 0.2141821292220263,
+          "denseWin": 0.21070781097651028
+        }
+      }
+    },
+    "eckert-vi": {
+      "id": "eckert-vi",
+      "name": "Eckert VI",
+      "property": "equal-area",
+      "page": 253,
+      "beats": {
+        "shape": 0,
+        "area": 40
+      },
+      "wins": {
+        "shape": 0,
+        "area": 0
+      },
+      "examples": {}
+    }
+  }
+}

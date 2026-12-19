@@ -11,7 +11,9 @@
     "test": "vitest run",
     "evaluate": "node scripts/evaluate.js",
     "build:cities": "node scripts/build-cities.js",
-    "build:tiles": "node scripts/build-tiles.js"
+    "build:tiles": "node scripts/build-tiles.js",
+    "screen:snyder": "node scripts/screen-snyder.js",
+    "check:snyder": "node scripts/check-snyder.js"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

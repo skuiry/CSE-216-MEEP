@@ -132,10 +132,10 @@ describe('explanations', () => {
 });
 
 describe('lock and catalog', () => {
-  it('lists all 10 projections once', () => {
-    expect(CATALOG).toHaveLength(10);
-    expect(new Set(CATALOG.map((e) => e.name)).size).toBe(10);
-    expect(new Set(CATALOG.map((e) => e.key)).size).toBe(10);
+  it('lists every projection once', () => {
+    expect(CATALOG).toHaveLength(13);
+    expect(new Set(CATALOG.map((e) => e.name)).size).toBe(13);
+    expect(new Set(CATALOG.map((e) => e.key)).size).toBe(13);
   });
 
   it('a locked projection ignores latitude and zoom; polar follows the hemisphere', () => {

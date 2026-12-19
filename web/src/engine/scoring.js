@@ -19,6 +19,7 @@
 import { geoAzimuthalEquidistant } from 'd3-geo';
 import { CATALOG, buildProjection, describe, scaleFor } from './projections.js';
 import { distortionAt } from './distortion.js';
+import { snyderSpec, snyderEligible } from './snyder.js';
 
 export const SAMPLE_GRID = [8, 5]; // columns x rows of sample points over the viewport
 
@@ -50,13 +51,13 @@ export function sampleGround(center, zoom, width, height, [nx, ny] = SAMPLE_GRID
  * mean maximum angle error in degrees and `area` the mean area error as a
  * fraction (0.12 = areas off by 12% on average from the view's typical scale).
  */
-export function scoreProjection(projection, samples, priority) {
+export function scoreProjection(projection, samples, priority, { requireAll = false } = {}) {
   const ellipses = [];
   for (const [lon, lat] of samples) {
     const d = distortionAt(projection, lon, lat);
     if (d && d.b > 0 && Number.isFinite(d.a)) ellipses.push(d);
   }
-  if (ellipses.length === 0) return { score: Infinity, shapeError: Infinity, sizeError: Infinity, angle: 90, area: Infinity };
+  if (ellipses.length === 0 || (requireAll && ellipses.length !== samples.length)) return { score: Infinity, shapeError: Infinity, sizeError: Infinity, angle: 90, area: Infinity };
 
   const logScale = ellipses.reduce((sum, d) => sum + Math.log(d.a * d.b), 0) / ellipses.length; // = ln G^2
   let shapeError = 0;
@@ -89,8 +90,12 @@ export function scoreCandidates(state, width, height) {
   const samples = sampleGround(center, state.zoom, width, height);
   return CATALOG.map(({ key, name, family }) => {
     const fam = { ...family, south: state.lat < 0 };
+    if (fam.snyder && !snyderEligible(snyderSpec(fam.snyder), scaleFor(state.zoom, width), width, height)) {
+      return { key, name, family: fam, score: Infinity, shapeError: Infinity, sizeError: Infinity, angle: NaN, area: Infinity, unavailable: true };
+    }
     const projection = buildProjection(fam, center, state.zoom, width, height);
-    return { key, name, family: fam, ...scoreProjection(projection, samples, state.priority) };
+    const measured = scoreProjection(projection, samples, state.priority, { requireAll: !!fam.snyder });
+    return { key, name, family: fam, ...measured, ...(fam.snyder && !Number.isFinite(measured.score) ? { unavailable: true } : {}) };
   }).sort((a, b) => a.score - b.score);
 }
 

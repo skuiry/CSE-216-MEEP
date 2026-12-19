@@ -16,6 +16,7 @@ import {
 } from 'd3-geo';
 import { geoCylindricalEqualArea, geoRobinson } from 'd3-geo-projection';
 import { BASE } from './bands.js';
+import { SNYDER_ADDITIONS, snyderSpec } from './snyder.js';
 
 // d3's stereographic is drawn at half scale at its centre: its formula leaves
 // out the usual factor 2, unlike every other d3 projection (all are true scale
@@ -40,6 +41,10 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
  * projection type changes) and a human-readable name.
  */
 export function describe(family) {
+  if (family.snyder) {
+    const spec = snyderSpec(family.snyder);
+    return { id: `snyder/${spec.id}`, name: `${spec.name} (${spec.property})`, property: spec.property };
+  }
   const { priority, region, level, south } = family;
   const shape = priority === 'shape';
   let name;
@@ -69,7 +74,7 @@ export function describe(family) {
  * Every projection MEEP can choose, with a representative family, so Learn
  * mode can lock any of them. For polar entries, `south` follows the centre.
  */
-export const CATALOG = [
+export const ORIGINAL_CATALOG = [
   ['shape', 'mid', 'world'],
   ['area', 'mid', 'world'],
   ['shape', 'mid', 'overview'],
@@ -86,6 +91,13 @@ export const CATALOG = [
   return { key: id.replace(/\/[NS]$/, ''), name, family };
 });
 
+// Extra families have stable keys independent of latitude, like the original non-polar entries.
+export const CATALOG = [...ORIGINAL_CATALOG, ...SNYDER_ADDITIONS.map(spec => {
+  const family = { snyder: spec.id, priority: spec.priority, region: 'mid', level: 'regional', south: false };
+  const { id, name } = describe(family);
+  return { key: id, name, family };
+})];
+
 /** Family for a CATALOG key, oriented for the current centre latitude. */
 export function catalogFamily(key, lat) {
   const entry = CATALOG.find((e) => e.key === key);
@@ -101,6 +113,7 @@ export function standardParallels(lat) {
 
 /** An unscaled d3 projection for `family`, oriented around `center`. */
 function baseProjection(family, { lat, lon }) {
+  if (family.snyder) return snyderSpec(family.snyder).factory({ lat, lon });
   const { priority, region, level, south } = family;
   const shape = priority === 'shape';
   // Rotating by -lon puts the centre meridian in the middle; no 15-degree steps needed.
