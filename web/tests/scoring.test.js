@@ -25,6 +25,17 @@ describe('sampleGround', () => {
     expect(Math.max(...km)).toBeGreaterThan(3000);
     expect(Math.max(...km)).toBeLessThan(4500);
   });
+  it('turns the sample grid for portrait views', () => {
+    const portrait = sampleGround({ lat: 0, lon: 0 }, 1, 400, 800);
+    const landscape = sampleGround({ lat: 0, lon: 0 }, 1, 800, 400);
+    expect(portrait).toHaveLength(40);
+    expect(landscape).toHaveLength(40);
+    // Portrait rows hold 5 points: point 5 starts the second row, back on the west side and further south.
+    expect(portrait[5][0]).toBeLessThan(0);
+    expect(portrait[5][1]).toBeLessThan(portrait[0][1] - 5);
+    // Landscape rows hold 8: point 5 is still in the first row, east of the centre.
+    expect(landscape[5][0]).toBeGreaterThan(0);
+  });
 });
 
 describe('scoreProjection', () => {

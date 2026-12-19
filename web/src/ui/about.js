@@ -217,7 +217,7 @@ export function aboutHtml() {
     view, then uses the lowest score.</p>
     <ol class="steps">
       <li><strong>Sample the view.</strong> Take a grid of ${SAMPLE_GRID[0]} × ${SAMPLE_GRID[1]} = ${n} points spread over the
-      map. Every projection is scored on the same ${n} places on the ground.</li>
+      map (${SAMPLE_GRID[1]} × ${SAMPLE_GRID[0]} when the view is taller than it is wide). Every projection is scored on the same ${n} places on the ground.</li>
       <li><strong>Measure the ellipse</strong> (<var>a</var>, <var>b</var>) at each point, as above.</li>
       <li><strong>Shape error</strong> at a point:
         <div class="formula">ln(<var>a</var> / <var>b</var>) <span class="muted">(0 when angles are true)</span></div></li>

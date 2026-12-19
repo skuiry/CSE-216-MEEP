@@ -35,6 +35,8 @@ export function sampleGround(center, zoom, width, height, [nx, ny] = SAMPLE_GRID
     .scale(scaleFor(zoom, width))
     .translate([width / 2, height / 2]);
   const points = [];
+  // Portrait view: put the larger count along the taller side (5 × 8 instead of 8 × 5).
+  if (height > width) [nx, ny] = [ny, nx];
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const p = reference.invert([((i + 0.5) / nx) * width, ((j + 0.5) / ny) * height]);
