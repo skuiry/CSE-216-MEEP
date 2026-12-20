@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "evaluate": "node scripts/evaluate.js",
     "build:cities": "node scripts/build-cities.js",
     "build:tiles": "node scripts/build-tiles.js"
   },
@@ -20,7 +22,8 @@
   "devDependencies": {
     "lineclip": "^2.0.0",
     "polygon-clipping": "^0.15.7",
-    "vite": "^6.3.0"
+    "vite": "^6.3.0",
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"

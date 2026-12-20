@@ -16,12 +16,14 @@ Other commands:
 
 | Command | What it does |
 |---|---|
+| `npm test` | Runs the tests |
 | `npm run build` | Builds the static site into `dist/` (any static host can serve it, e.g. GitHub Pages) |
 | `npm run preview` | Serves the built `dist/` locally |
+| `npm run evaluate` | Scores every projection over 3600 random views, and checks how often the live map shows the lowest-scoring one; prints a report (`-- --out EVALUATION.md` saves it) |
 | `npm run build:tiles` | Rebuilds the map tiles in `public/data/tiles/` from world-atlas (about 10 s) |
 | `npm run build:cities -- <folder>` | Rebuilds `public/data/cities.json` from GeoNames files downloaded into `<folder>` (see below) |
 
-**Deploy:** `.github/workflows/deploy.yml` builds and publishes the site to GitHub Pages on every push to `main`. If the parent repository’s workflow still invokes `npm test`, remove that step. One-time setup: in the repo's Settings → Pages, set Source to "GitHub Actions". `vite.config.js` uses relative paths (`base: './'`) so the site works from the repo's subfolder.
+**Deploy:** `.github/workflows/deploy.yml` tests, builds and publishes the site to GitHub Pages on every push to `main`. One-time setup: in the repo's Settings → Pages, set Source to "GitHub Actions". `vite.config.js` uses relative paths (`base: './'`) so the site works from the repo's subfolder.
 
 **Controls:** drag with a mouse or one finger to pan; pinch with two fingers to zoom on smartphones. You can also scroll or double-click to zoom (shift + double-click zooms out), use the on-map `+`/`−` buttons, or use the keyboard's `+`/`−` keys and arrow keys. The preset city list, search box, and Shape/Area controls work on touch devices too. The search box takes a city, a country, or `lat, lon`, and suggests matches as you type. The URL keeps the current view, so you can bookmark or share a link to it. The ⓘ button in the bottom bar explains each control.
 
@@ -59,6 +61,13 @@ MEEP switches when another projection scores lower: at least by 0.3% in Use mode
 ### Projection catalog
 The 24-entry catalog covers six conformal, seven equal-area, five equidistant and six compromise projections. All participate in the original shape/area score when within their supported domains; there is no class bonus and no distance priority.
 
+### Original 10-projection evaluation (`npm run evaluate`, historical report in [EVALUATION.md](EVALUATION.md))
+The results below predate the expansion; run `npm run evaluate` to evaluate the current catalog.
+- **Adapting beats any single projection:** the lowest score per view averages 0.074 (shape) and 0.073 (area), against 0.123 for the best single projection (Mercator) and 0.109 (Albers).
+- **What each view favours:** for shape, Mercator at world zoom, the Lambert conformal conic at hemisphere zoom, and the conic or Stereographic closer in. For area, Equal Earth or Lambert cylindrical, then Albers, then Lambert azimuthal.
+- **The live map shows the lowest-scoring projection in 99.8–99.9% of frames** in simulated sessions, about 6 switches per 100 frames. With the old 15% margin it was 95%.
+- **Never chosen:** Robinson, and the two polar projections. The view-centred azimuthals always do at least as well as the polar ones.
+
 ## Map detail, search and labels
 
 ### Detail levels
@@ -82,6 +91,11 @@ The map uses Natural Earth land and borders (via world-atlas) at three levels of
 - **Coastlines:** drawn from the tiles' outlines, minus the cuts along cell edges.
 - **One fill for all pieces**, so shared edges leave no seams.
 - **world-atlas's own 10m file** has a few zero-area islets (Maldives) that d3 reads as covering the globe. The tiles leave them out.
+- **Tests:**
+  - Every level, tiled, draws the same land as the full file.
+  - The tiles add up to the full land area.
+  - No piece is inside-out.
+  - The densest views stay within a point budget.
 
 ### Search and "Near …"
 - **Offline place list:** `public/data/cities.json` holds about 32,000 cities from [GeoNames](https://www.geonames.org) (every city of 15,000+ people, CC BY 4.0 — credited in the ⓘ panel). Add the 50m Natural Earth countries and the prototype's preset places (`src/data/gazetteer.js`). No server or API key is needed.
@@ -117,6 +131,7 @@ input (drag/wheel/keys/UI) -> state (centre, zoom, priority, mode; synced to the
 | `src/engine/distortion.js` | Area factor and angle error at a point, from the projection's Jacobian |
 | `src/engine/explain.js` | Learn-mode text: why this projection, why it switched, what switches next |
 | `src/engine/scoring.js` | Distortion score of each candidate over the view; picks lowest scoring one |
+| `scripts/evaluate.js` | The evaluation behind EVALUATION.md |
 | `src/render/` | Canvas renderer, base map layer, distortion-circle layer, labels |
 | `src/input/interaction.js` | Pan through the projection's inverse, zoom about the cursor, hover |
 | `src/data/loader.js`, `src/data/tiles.js` | Detail levels and map tiles: which to load and which pieces to draw |
