@@ -19,7 +19,7 @@ export function designedFor(family) {
 
 /** Explanation shown while a projection is locked. */
 export function lockedText(family, name) {
-  return `Automatic selection is off. MEEP normally uses ${name} for ${designedFor(family)}. Pan or zoom somewhere else and watch the circles and the numbers below.`;
+  return `Automatic selection is off. Try ${name} for ${designedFor(family)}. Pan or zoom somewhere else and watch the circles and the numbers below.`;
 }
 
 // --- measured selection -----------------------------------------------------

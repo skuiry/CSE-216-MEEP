@@ -1,7 +1,8 @@
 // Spherical formulas from Snyder, Map Projections—A Working Manual (1987).
-// Only the candidates that passed scripts/screen-snyder.js enter the catalog.
+// Additional spherical projections used by the measured catalog.
 import { geoProjection, geoMercatorRaw } from 'd3-geo';
 import { geoBonneRaw, geoEckert4 } from 'd3-geo-projection';
+import { BALANCED_ADDITIONS } from './balanced.js';
 
 // d3's Bonne inverse assumes a positive standard parallel. Reflect its
 // spherical formulas for the southern hemisphere rather than passing a
@@ -53,7 +54,8 @@ export const SNYDER_ADDITIONS = [
   },
 ];
 
-export const snyderSpec = id => SNYDER_ADDITIONS.find(p => p.id === id);
+export const ADDITIONAL_PROJECTIONS = [...SNYDER_ADDITIONS, ...BALANCED_ADDITIONS];
+export const snyderSpec = id => ADDITIONAL_PROJECTIONS.find(p => p.id === id);
 
 export function snyderEligible(spec, zoomScale, width, height) {
   return !spec.maxRadius || Math.hypot(width / 2, height / 2) / zoomScale <= spec.maxRadius * Math.PI / 180;

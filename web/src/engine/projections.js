@@ -16,7 +16,7 @@ import {
 } from 'd3-geo';
 import { geoCylindricalEqualArea, geoRobinson } from 'd3-geo-projection';
 import { BASE } from './bands.js';
-import { SNYDER_ADDITIONS, snyderSpec } from './snyder.js';
+import { ADDITIONAL_PROJECTIONS, snyderSpec } from './snyder.js';
 
 // d3's stereographic is drawn at half scale at its centre: its formula leaves
 // out the usual factor 2, unlike every other d3 projection (all are true scale
@@ -66,7 +66,7 @@ export function describe(family) {
     name = shape ? 'Mercator (conformal)' : 'Lambert cylindrical (equal-area)';
     id = `${priority}/tropic`;
   }
-  const property = name.match(/\(([^)]+)\)/)[1]; // 'conformal' | 'equal-area' | 'compromise'
+  const property = name.match(/\(([^)]+)\)/)[1]; // 'conformal' | 'equal-area' | 'equidistant' | 'compromise'
   return { id, name, property };
 }
 
@@ -92,7 +92,7 @@ export const ORIGINAL_CATALOG = [
 });
 
 // Extra families have stable keys independent of latitude, like the original non-polar entries.
-export const CATALOG = [...ORIGINAL_CATALOG, ...SNYDER_ADDITIONS.map(spec => {
+export const CATALOG = [...ORIGINAL_CATALOG, ...ADDITIONAL_PROJECTIONS.map(spec => {
   const family = { snyder: spec.id, priority: spec.priority, region: 'mid', level: 'regional', south: false };
   const { id, name } = describe(family);
   return { key: id, name, family };
@@ -264,6 +264,10 @@ export function visibleRadius(projections, center, width, height, { margin = 10,
   const c = [center.lon, center.lat];
   let max = 0;
   for (const p of projections) {
+    if (p.meepRadiusBound) {
+      max = Math.max(max, p.meepRadiusBound(width,height));
+      continue;
+    }
     // Corners plus edge midpoints: in curved projections an edge can bulge
     // farther from the centre than its corners.
     for (const pt of [[0, 0], [width, 0], [0, height], [width, height], [width / 2, 0], [width / 2, height], [0, height / 2], [width, height / 2]]) {

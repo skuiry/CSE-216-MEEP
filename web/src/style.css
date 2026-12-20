@@ -240,6 +240,7 @@ button[type='submit'] { cursor: pointer; }
 }
 .tag[data-kind='conformal'] { background: #dcebee; color: #24555d; }
 .tag[data-kind='equal-area'] { background: #efe6d5; color: #6a4d17; }
+.tag[data-kind='equidistant'] { background: #e0eddf; color: #315a36; }
 .tag[data-kind='compromise'] { background: #e8e4ef; color: #4b3f66; }
 
 ul.next {

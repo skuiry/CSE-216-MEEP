@@ -40,10 +40,11 @@ export function createLearnPanel(root, { store }) {
     lockLabel: $('#lp-lock-label'),
     collapse: $('#lp-collapse'),
     scores: $('#lp-scores'),
+    allScores: $('#lp-all-scores'),
   };
 
   // Lock menu, grouped by what each projection preserves.
-  const groups = { conformal: 'Conformal (true shapes)', 'equal-area': 'Equal-area (true sizes)', compromise: 'Compromise' };
+  const groups = { conformal: 'Conformal (true shapes)', 'equal-area': 'Equal-area (true sizes)', equidistant: 'Equidistant (true distances from reference points or lines)', compromise: 'Compromise' };
   for (const [property, label] of Object.entries(groups)) {
     const group = document.createElement('optgroup');
     group.label = label;
@@ -77,6 +78,10 @@ export function createLearnPanel(root, { store }) {
   });
 
   let toastTimer = 0;
+  let latestScores = null, latestKey = null;
+  el.allScores?.addEventListener('change', () => {
+    if (latestScores) renderScores(el.scores, latestScores, latestKey, el.allScores.checked);
+  });
 
   return {
     show(visible) {
@@ -98,7 +103,7 @@ export function createLearnPanel(root, { store }) {
         locked: () => [li('Automatic switching is off while a projection is locked.', 'muted')],
         measured: () => [
           li(
-            `Choosing by measured distortion: MEEP re-scores all ${scores.length} projections as you move and switches when another is at least ${Math.round(mode.scoreMargin * 100)}% better and the difference is big enough to see.`,
+            `Choosing by measured distortion: MEEP re-scores all ${scores.length} projections as you move and switches when another is at least ${Number((mode.scoreMargin * 100).toFixed(1))}% better and the difference is big enough to see.`,
             'muted',
           ),
         ],
@@ -107,7 +112,8 @@ export function createLearnPanel(root, { store }) {
 
       // Leaderboard: how every projection scores in this view.
       if (scores) {
-        renderScores(el.scores, scores, currentKey);
+        latestScores = scores; latestKey = currentKey;
+        renderScores(el.scores, scores, currentKey, el.allScores?.checked);
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
@@ -165,8 +171,8 @@ export function createLearnPanel(root, { store }) {
 
 const SHOWN = 6; // leaderboard rows (the current pick always included)
 
-function renderScores(tbody, scores, currentKey) {
-  const shown = scores.filter((s, i) => i < SHOWN || s.key === currentKey);
+function renderScores(tbody, scores, currentKey, showAll = false) {
+  const shown = showAll ? scores : scores.filter((s, i) => i < SHOWN || s.key === currentKey);
   const finite = shown.filter((s) => Number.isFinite(s.score)).map((s) => s.score);
   const max = Math.max(...finite, 1e-9);
   tbody.replaceChildren(

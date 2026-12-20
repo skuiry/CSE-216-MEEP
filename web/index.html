@@ -87,13 +87,14 @@
 
           <section>
             <div class="eyebrow">How the projections score in this view</div>
+            <label class="check"><input id="lp-all-scores" type="checkbox" /> Show all projection scores</label>
             <table class="scores">
               <thead>
                 <tr><th></th><th title="Mean angle error across the view">Angles</th><th title="Mean area error across the view (0% = all areas in true proportion)">Area</th><th colspan="2" title="Weighted distortion score for your priority (shorter is better)">Score</th></tr>
               </thead>
               <tbody id="lp-scores"></tbody>
             </table>
-            <p class="small">Angles: angle error. Sizes: size error. Score: weighted for your priority, and lower is better.</p>
+            <p class="small">Angles: angle error. Sizes: size error. Score: weighted for your priority; lower is better. N/A: outside the projection’s supported measurement domain.</p>
           </section>
 
 
