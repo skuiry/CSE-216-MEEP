@@ -17,19 +17,40 @@
 //     the mode's scoreMargin, so this replays random sessions (pans, zooms and
 //     the odd jump, frame by frame) through selectMeasured for each mode.
 //
+// Then, for both priorities, a sweep of the score weights: the preserved
+// property keeps weight 1 and the other one (the "off weight" w, 0.35 in
+// scoring.js) is varied. For each w: the angle and area error of the projection
+// MEEP would pick, which projections win, how often the pick matches the current
+// weight's, how often Shape and Area pick differently, and how the live map
+// behaves. Figures are saved as PNGs (title, key and graph), with a longer
+// explanation of each, for figure captions, in explanations.txt.
+//
 //   node scripts/evaluate.js                     (or: npm run evaluate)
 //   node scripts/evaluate.js --out FILE          also write the report to FILE
 //   node scripts/evaluate.js --per-cell N        views per band x level cell (default 200)
 //   node scripts/evaluate.js --sessions N        simulated sessions per priority (default 40)
 //   node scripts/evaluate.js --steps N           frames per session (default 150)
 //   node scripts/evaluate.js --seed S            random seed (default 1)
+//   node scripts/evaluate.js --weights LIST      off weights to sweep (default 0,0.05,0.1,0.2,0.35,0.5,0.75,1)
+//   node scripts/evaluate.js --plots DIR         where to write the PNG figures (default web/eval-plots)
+//   node scripts/evaluate.js --no-plots          skip writing the figures
 
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BASE, LEVEL_NAMES, band, zoomLevel } from '../src/engine/bands.js';
 import { CATALOG, buildProjection, catalogFamily } from '../src/engine/projections.js';
-import { SAMPLE_GRID, sampleGround, scoreCandidates, scoreProjection, selectMeasured } from '../src/engine/scoring.js';
+import {
+  SAMPLE_GRID,
+  WEIGHTS,
+  sampleGround,
+  scoreCandidates,
+  scoreProjection,
+  selectMeasured,
+} from '../src/engine/scoring.js';
 import { MODES } from '../src/modes.js';
 import { ZOOM_MAX, ZOOM_MIN } from '../src/state.js';
+import { COLORS, LEARN_COLORS, groupedBars, heatmap, lineChart, toPng } from './figures.js';
 
 const W = 1280;
 const H = 760;
@@ -44,6 +65,23 @@ const PER_CELL = arg('--per-cell', 200);
 const SESSIONS = arg('--sessions', 40);
 const STEPS = arg('--steps', 150);
 const SEED = arg('--seed', 1);
+const textArg = (name, fallback) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+
+// Current off weight per priority (the weight of the property not being preserved).
+const CURRENT_W = { shape: WEIGHTS.shape.size, area: WEIGHTS.area.shape };
+const SWEEP = [
+  ...new Set([
+    ...textArg('--weights', '0,0.05,0.1,0.2,0.35,0.5,0.75,1').split(',').map(Number),
+    ...Object.values(CURRENT_W), // always include the current weights
+  ]),
+]
+  .filter((w) => Number.isFinite(w) && w >= 0)
+  .sort((a, b) => a - b);
+const PLOTS_DIR = textArg('--plots', fileURLToPath(new URL('../eval-plots/', import.meta.url)));
+const WRITE_PLOTS = !process.argv.includes('--no-plots');
 
 // Small seeded PRNG (mulberry32), so a report can be reproduced exactly.
 function mulberry32(seed) {
@@ -156,14 +194,20 @@ function step(v) {
 
 const modeNames = Object.keys(MODES);
 const live = []; // one entry per priority x mode x frame
+// Every frame's candidate scores, per priority and session, so the weight sweep
+// can replay the same sessions with other weights without re-measuring.
+const sessionLog = Object.fromEntries(PRIORITIES.map((p) => [p, []]));
 const t1 = performance.now();
 for (const priority of PRIORITIES) {
   for (let s = 0; s < SESSIONS; s++) {
     let v = randomStart();
     const current = Object.fromEntries(modeNames.map((m) => [m, null])); // each mode's current pick
+    const sessionFrames = [];
+    sessionLog[priority].push(sessionFrames);
     for (let i = 0; i < STEPS; i++) {
       if (i > 0) v = step(v);
       const scores = scoreCandidates({ ...v, priority }, W, H);
+      sessionFrames.push(scores);
       for (const mode of modeNames) {
         const prev = current[mode];
         const picked = selectMeasured(scores, prev?.family ?? null, MODES[mode].scoreMargin);
@@ -316,6 +360,351 @@ for (const priority of PRIORITIES) {
     '- **Extra distortion:** how much higher the shown projection scores than the lowest, in the frames where it is not the lowest.',
     '',
   );
+}
+
+// --- Score weights: sweep the off weight -------------------------------------
+//
+// score = w_shape * shape error + w_size * size error. The preserved property
+// keeps weight 1 and the other one gets the off weight w. The errors themselves
+// do not depend on the weights or the priority, so every view's candidates
+// (measured above) are re-ranked for each w, using all views for both
+// priorities, and the recorded sessions are replayed through selectMeasured.
+// At the current weights this reproduces the tables above exactly.
+
+const t2 = performance.now();
+const weightsFor = (priority, w) => (priority === 'shape' ? { shape: 1, size: w } : { shape: w, size: 1 });
+/** Score of a measured candidate under other weights (guards 0 × ∞ = NaN). */
+const weighted = (c, wt) =>
+  Number.isFinite(c.shapeError) && Number.isFinite(c.sizeError) ? wt.shape * c.shapeError + wt.size * c.sizeError : Infinity;
+
+/** Lowest-scoring candidate under `wt`; ties keep catalog order, like scoreCandidates. */
+function lowestFor(candidates, wt) {
+  let best = candidates[0];
+  let bestScore = weighted(best, wt);
+  for (const c of candidates.slice(1)) {
+    const s = weighted(c, wt);
+    if (s < bestScore) {
+      best = c;
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
+/** Replay one priority's recorded sessions with off weight w, for one mode. */
+function replay(priority, w, mode) {
+  const wt = weightsFor(priority, w);
+  let frames = 0;
+  let lowest = 0;
+  let switches = 0;
+  for (const session of sessionLog[priority]) {
+    let prev = null;
+    for (const scores of session) {
+      const ranked = scores.map((c) => ({ ...c, score: weighted(c, wt) })).sort((a, b) => a.score - b.score);
+      const picked = selectMeasured(ranked, prev?.family ?? null, MODES[mode].scoreMargin);
+      frames++;
+      if (isLowest({ picked, best: ranked[0] })) lowest++;
+      if (prev && picked.key !== prev.key) switches++;
+      prev = picked;
+    }
+  }
+  return { lowest: lowest / frames, switches: (switches / frames) * 100 };
+}
+
+const sweepViews = results.map((r) => CATALOG.map((c) => r.byKey[c.key]));
+const picks = {}; // picks[priority].get(w): the lowest-scoring candidate in every view
+for (const priority of PRIORITIES) {
+  picks[priority] = new Map(SWEEP.map((w) => [w, sweepViews.map((cands) => lowestFor(cands, weightsFor(priority, w)))]));
+}
+
+const sweep = {}; // sweep[priority]: one row per off weight
+for (const priority of PRIORITIES) {
+  const ref = picks[priority].get(CURRENT_W[priority]);
+  sweep[priority] = SWEEP.map((w) => {
+    const p = picks[priority].get(w);
+    const wins = Object.fromEntries(CATALOG.map((c) => [c.key, 0]));
+    for (const c of p) wins[c.key] += 1 / p.length;
+    return {
+      w,
+      angle: mean(p.map((c) => c.angle)),
+      area: mean(p.map((c) => c.area)),
+      same: p.filter((c, k) => c.key === ref[k].key).length / p.length,
+      wins,
+      live: Object.fromEntries(modeNames.map((m) => [m, replay(priority, w, m)])),
+    };
+  });
+}
+
+// Shape vs Area at the same off weight: do they pick differently, and what does each gain?
+const contrast = SWEEP.map((w) => {
+  const s = picks.shape.get(w);
+  const a = picks.area.get(w);
+  return {
+    w,
+    differ: s.filter((c, k) => c.key !== a[k].key).length / s.length,
+    shapeAngle: mean(s.map((c) => c.angle)),
+    areaAngle: mean(a.map((c) => c.angle)),
+    shapeArea: mean(s.map((c) => c.area)),
+    areaArea: mean(a.map((c) => c.area)),
+  };
+});
+const sweepMs = performance.now() - t2;
+
+const offName = { shape: 'area', area: 'shape' };
+const wCell = (priority, w) => (w === CURRENT_W[priority] ? `**${w} (current)**` : `${w}`);
+const topWins = (wins) =>
+  CATALOG.map((c) => [c.name, wins[c.key]])
+    .filter(([, v]) => v > 0)
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 2)
+    .map(([name, v]) => `${short(name)} (${Math.round(v * 100)}%)`)
+    .join(', ');
+
+out.push('## Score weights', '');
+out.push(
+  'score = w_shape · shape error + w_area · area error. The preserved property keeps weight 1 and the other one gets the ' +
+    `off weight w (currently ${CURRENT_W.shape} for Shape and ${CURRENT_W.area} for Area; WEIGHTS in src/engine/scoring.js). ` +
+    `Each row re-ranks the same ${results.length} views (all of them for both priorities, since the errors do not depend on ` +
+    `the priority) and replays the same ${SESSIONS} sessions × ${STEPS} frames per priority. ` +
+    `Swept in ${(sweepMs / 1000).toFixed(1)} s.`,
+  '',
+);
+
+for (const priority of PRIORITIES) {
+  out.push(`### Preserve ${priority} (w = the ${offName[priority]} weight)`, '');
+  out.push(
+    '| Off weight w | Mean angle error | Mean area error | Same pick as current w | Most often best | ' +
+      modeNames.map((m) => `${MODES[m].label}: shows the lowest / switches per 100 frames`).join(' | ') +
+      ' |',
+    '|---:|---:|---:|---:|---|' + modeNames.map(() => '---:').join('|') + '|',
+  );
+  for (const r of sweep[priority]) {
+    const liveCells = modeNames.map((m) => `${pct(r.live[m].lowest)} / ${r.live[m].switches.toFixed(1)}`);
+    out.push(
+      `| ${wCell(priority, r.w)} | ${fmt(r.angle, 2)}° | ${pct(r.area)} | ${pct(r.same)} | ${topWins(r.wins)} | ${liveCells.join(' | ')} |`,
+    );
+  }
+  out.push(
+    '',
+    '- **Mean angle / area error:** of the projection with the lowest score in each view, averaged over all views.',
+    '- **Same pick as current w:** share of views where this w picks the same projection as the current weight. ' +
+      'If it stays high over a wide range of w, the choice of w matters little.',
+    '',
+  );
+}
+
+out.push('### Does the priority change the pick?', '');
+out.push(
+  '| Off weight w | Shape and Area pick differently | Mean angle error: Shape pick vs Area pick | Mean area error: Area pick vs Shape pick |',
+  '|---:|---:|---:|---:|',
+);
+for (const c of contrast) {
+  out.push(
+    `| ${wCell('shape', c.w)} | ${pct(c.differ)} | ${fmt(c.shapeAngle, 2)}° vs ${fmt(c.areaAngle, 2)}° | ${pct(c.areaArea)} vs ${pct(c.shapeArea)} |`,
+  );
+}
+out.push(
+  '',
+  '- Both priorities use the same off weight in each row. At w = 1 they are identical.',
+  '- If they rarely pick differently, the priority toggle has little effect: lower w to make it matter more.',
+  '',
+);
+
+// --- Plots -------------------------------------------------------------------
+//
+// Each figure is a PNG with its title, a short reading note, a key and the
+// graph (scripts/figures.js). The longer explanation of every figure, for use as
+// a caption, goes in explanations.txt in the same folder.
+
+const percentTick = (v) => `${Number((v * 100).toPrecision(3))}%`;
+const isCurrent = (priority, w) => w === CURRENT_W[priority];
+const wList = SWEEP.join(', ');
+const nViews = results.length.toLocaleString('en-US');
+const currentText =
+  CURRENT_W.shape === CURRENT_W.area
+    ? `the current off weight (${CURRENT_W.shape} for both priorities)`
+    : `the current off weight (${CURRENT_W.shape} for Shape, ${CURRENT_W.area} for Area)`;
+const STYLE = {
+  shape: { color: COLORS.shape, marker: 'circle' },
+  area: { color: COLORS.area, marker: 'square' },
+};
+const LEARN_DASH = '7 5';
+// Mark the current weight with one dashed line when both priorities share it, else ring each point.
+const sameCurrent = CURRENT_W.shape === CURRENT_W.area;
+const currentRef = sameCurrent ? { value: CURRENT_W.shape, label: `current w = ${CURRENT_W.shape}` } : null;
+
+const plots = {}; // file name -> { title, about: [paragraphs], svg }
+
+const chosenRow = (priority) => sweep[priority].find((r) => isCurrent(priority, r.w));
+plots['chosen.png'] = {
+  title: `How often MEEP chooses each projection`,
+  // subtitle: `${ sameCurrent ? `w = ${CURRENT_W.shape}` : `w = ${CURRENT_W.shape} (Shape), ${CURRENT_W.area} (Area)`}`,
+  about: [
+    `For each of the ${nViews} random views (stratified by latitude band and zoom level), MEEP chooses the projection with ` +
+      `the lowest distortion score. Each bar is the share of views in which that projection is chosen, at ${currentText}. ` +
+      'Navy bars are for Preserve shape and gold bars for Preserve area; each color sums to 100% over all projections.',
+    'A projection at 0% never has the lowest score in any view. "<1%" means chosen in fewer than 1 in 100 views.',
+  ],
+};
+plots['chosen.png'].svg = groupedBars({
+  ...plots['chosen.png'],
+  xTitle: 'Share of views in which it is chosen',
+  rows: CATALOG.map((c) => short(c.name)),
+  series: PRIORITIES.map((priority) => ({
+    name: `Preserve ${priority}`,
+    color: STYLE[priority].color,
+    values: CATALOG.map((c) => chosenRow(priority).wins[c.key]),
+  })),
+});
+
+plots['tradeoff.png'] = {
+  title: "Angle vs. area error of MEEP's pick as the off weight (w) varies",
+  // subtitle: [`Each marker is one off weight w, averaged over ${nViews} random views. Lower-left is better.`],
+  about: [
+    'The score is w_shape × shape error + w_area × area error. The property being preserved keeps weight 1 and the other ' +
+      `gets the off weight w. Each marker is one value of w (${wList}).`,
+    `Its position is the mean area error (x) and mean angle error (y) of the projection MEEP picks, averaged over all ${nViews} ` +
+      `views. Lower-left is better. The ringed markers are ${currentText}.`,
+    'Navy circles are Preserve shape and gold squares are Preserve area. Weights that lead to the same picks give the ' +
+      'same point, so their markers overlap. Both lines meet at w = 1, where the two priorities weigh shape and area equally.',
+  ],
+};
+plots['tradeoff.png'].svg = lineChart({
+  ...plots['tradeoff.png'],
+  xTitle: 'Mean area error of the picked projection',
+  yTitle: 'Mean angle error of the picked projection',
+  xFormat: percentTick,
+  yFormat: (v) => `${v}°`,
+  endLabels: false,
+  series: PRIORITIES.map((priority, i) => ({
+    name: `Preserve ${priority}`,
+    ...STYLE[priority],
+    points: sweep[priority].map((r, k) => {
+      const current = isCurrent(priority, r.w);
+      const first = k === 0;
+      const last = k === sweep[priority].length - 1 && i === 0; // both series meet at w = 1: label once
+      return {
+        x: r.area,
+        y: r.angle,
+        highlight: current,
+        label: current ? `w = ${r.w} (current)` : first || last ? `w = ${r.w}` : null,
+      };
+    }),
+  })),
+});
+
+plots['agreement.png'] = {
+  title: `How much MEEP's pick depends on the off weight (w)`,
+  // subtitle: `Share of ${nViews} random views, for each off weight w`,
+  about: [
+    `For each off weight w (${wList}), over all ${nViews} views:`,
+    '- "Shape: same pick as current w" (navy circles) and "Area: same pick as current w" (gold squares): the share ' +
+      'of views in which this w picks the same projection as the current weight. A line that stays at 100% over a range ' +
+      'of w means the choice of w within that range makes no difference.',
+    '- "Shape and Area pick differently" (yellow diamonds): the share of views in which the two priorities pick ' +
+      'different projections at this w. At 100% the priority toggle always changes the map; at 0% it has no effect.',
+    sameCurrent ? `The dashed vertical line marks ${currentText}.` : `The rings mark ${currentText}.`,
+  ],
+};
+plots['agreement.png'].svg = lineChart({
+  ...plots['agreement.png'],
+  xTitle: 'Off weight w',
+  yTitle: 'Share of views',
+  yFormat: (v) => `${Math.round(v * 100)}%`,
+  xMax: Math.max(1, ...SWEEP),
+  yMax: 1,
+  refX: currentRef,
+  series: [
+    ...PRIORITIES.map((priority) => ({
+      name: `${priority === 'shape' ? 'Shape' : 'Area'}`,
+      ...STYLE[priority],
+      points: sweep[priority].map((r) => ({ x: r.w, y: r.same, highlight: !sameCurrent && isCurrent(priority, r.w) })),
+    })),
+    {
+      name: 'Shape and Area',
+      color: COLORS.third,
+      marker: 'diamond',
+      points: contrast.map((c) => ({ x: c.w, y: c.differ })),
+    },
+  ],
+});
+
+plots['switching.png'] = {
+  title: 'How often the live map switches projection for varying off weights (w)',
+  // subtitle: `Replayed sessions: ${SESSIONS} × ${STEPS} frames per priority, for each off weight w. Lower is steadier.`,
+  about: [
+    `${SESSIONS} simulated sessions of ${STEPS} frames per priority are replayed for each off weight w. Each frame pans up ` +
+      'to 5% of the view and zooms up to ±5%, and about 1 frame in 100 jumps to a random view (like a search or a link).',
+    'Each line is one priority and mode. Preserve shape has circles (navy solid line: Use; blue dashed line: Learn) and ' +
+      'Preserve area has squares (gold solid line: Use; yellow dashed line: Learn). The map keeps its current projection unless another one beats it by the mode\'s ' +
+      `switch margin (${modeNames.map((m) => `${MODES[m].label} ${Number((MODES[m].scoreMargin * 100).toFixed(2))}%`).join(', ')}). ` +
+      'The y value is how many of every 100 frames change projection: lower means a steadier map.',
+    (sameCurrent ? `The dashed vertical line marks ${currentText}. ` : `The rings mark ${currentText}. `) +
+      'The solid and dashed lines mostly overlap because both margins are small.',
+  ],
+};
+plots['switching.png'].svg = lineChart({
+  ...plots['switching.png'],
+  xTitle: 'Off weight w',
+  yTitle: 'Switches per 100 frames',
+  endLabels: false, // the key at the top is enough; labels at the line ends crowd together
+  xMax: Math.max(1, ...SWEEP),
+  refX: currentRef,
+  series: PRIORITIES.flatMap((priority) =>
+    modeNames.map((m, k) => ({
+      name: `${MODES[m].label} · preserve ${priority}`,
+      ...STYLE[priority],
+      // Learn: dashed, in the priority's Learn color (LEARN_COLORS in figures.js).
+      ...(k === 0 ? {} : { dash: LEARN_DASH, color: LEARN_COLORS[priority] }),
+      points: sweep[priority].map((r) => ({ x: r.w, y: r.live[m].switches, highlight: !sameCurrent && isCurrent(priority, r.w) })),
+    })),
+  ),
+});
+
+for (const priority of PRIORITIES) {
+  const name = `wins-${priority}.png`;
+  plots[name] = {
+    title: `Preserve ${priority}: projection chosen at each off weight (w)`,
+    // subtitle: `Share of ${nViews} random views in which each projection has the lowest score (w = the ${offName[priority]} weight)`,
+    about: [
+      `Each row is a projection and each column an off weight w (here the ${offName[priority]} weight). A cell is the share ` +
+        `of the ${nViews} views in which that projection has the lowest score at that w; each column sums to 100%.`,
+      'Darker cells mean more often and a dash means never chosen. The outlined column is the current weight, so it ' +
+        'matches the bars in chosen.png.',
+    ],
+  };
+  plots[name].svg = heatmap({
+    ...plots[name],
+    colTitle: 'Off weight w',
+    rows: CATALOG.map((c) => short(c.name)),
+    cols: SWEEP.map(String),
+    values: CATALOG.map((c) => sweep[priority].map((r) => r.wins[c.key])),
+    highlightCol: SWEEP.indexOf(CURRENT_W[priority]),
+  });
+}
+
+/** Captions for every figure, for explanations.txt. */
+function explanations() {
+  const lines = [
+    'MEEP evaluation figures',
+    '',
+    `Generated by scripts/evaluate.js: ${nViews} random views (${PER_CELL} per band × zoom level × priority), ` +
+      `${W}×${H} viewport, ${CATALOG.length} candidate projections, seed ${SEED}. ` +
+      `Live sessions: ${SESSIONS} × ${STEPS} frames per priority. Off weights swept: ${wList}.`,
+  ];
+  for (const [file, p] of Object.entries(plots)) {
+    lines.push('', '-'.repeat(72), `${file}: ${p.title}`, '');
+    for (const para of p.about) lines.push(para);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+if (WRITE_PLOTS) {
+  mkdirSync(PLOTS_DIR, { recursive: true });
+  for (const [name, p] of Object.entries(plots)) writeFileSync(join(PLOTS_DIR, name), toPng(p.svg));
+  writeFileSync(join(PLOTS_DIR, 'explanations.txt'), explanations());
+  out.push(`Figures: ${Object.keys(plots).join(', ')}, explained in explanations.txt (in ${PLOTS_DIR}).`, '');
+  console.error(`Wrote ${Object.keys(plots).length} figures and explanations.txt to ${PLOTS_DIR}`);
 }
 
 const report = out.join('\n');
