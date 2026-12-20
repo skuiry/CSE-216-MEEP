@@ -1,3 +1,4 @@
+import { ADDITIONAL_PROJECTIONS } from '../engine/snyder.js';
 // The About page: how MEEP measures projections, what each projection is good
 // for, and how distortion is measured.
 //
@@ -8,7 +9,6 @@
 import { CATALOG, buildProjection, scaleFor } from '../engine/projections.js';
 import { distortionAt } from '../engine/distortion.js';
 import { SAMPLE_GRID, WEIGHTS } from '../engine/scoring.js';
-import { designedFor } from '../engine/explain.js';
 import { DETAIL_LEVELS } from '../data/loader.js';
 import { MODES } from '../modes.js';
 
@@ -28,6 +28,7 @@ const tag = (property) => `<span class="tag" data-kind="${property}">${property}
  * What each projection is good at and what to watch out for.
  */
 export const PROJECTION_NOTES = {
+  ...Object.fromEntries(ADDITIONAL_PROJECTIONS.map(spec => [`snyder/${spec.id}`, { good: spec.good, watch: spec.watch, view: spec.view }])),
   'shape/world': { //Robinson
     good: 'A familiar picture of the whole world. Shapes and sizes are both a little off everywhere, but nothing is badly wrong.',
     watch: 'Nothing is exactly true: it is neither conformal nor equal-area. The poles are drawn as lines.',
@@ -92,7 +93,7 @@ function projectionCards() {
     const property = propertyOf(name);
     return `<article class="proj-card">
       <h4>${shortName(name)} ${tag(property)}</h4>
-      <p class="small muted">MEEP uses it for ${designedFor(family)}, preserving ${family.priority}.</p>
+      <p class="small muted">${property === "conformal" || property === "equal-area" ? "Preserves " + family.priority + "." : "Available to both measured priorities."}</p>
       <p><strong>Good for:</strong> ${notes.good}</p>
       <p><strong>Watch out:</strong> ${notes.watch}</p>
       <a class="see" href="${viewHash(notes.view, family.priority, key)}">See it on the map →</a>
@@ -181,8 +182,9 @@ export function aboutHtml() {
 
   <section id="about-projections">
     <h2>The ${CATALOG.length} projections</h2>
-    <p>Each projection preserves one of three things. ${tag('conformal')} keeps angles and local shapes true.
-    ${tag('equal-area')} keeps areas true. ${tag('compromise')} keeps neither exactly, but limits both errors.</p>
+    <p>The catalog covers four distortion-property classes. ${tag('conformal')} keeps angles and local shapes true.
+    ${tag('equal-area')} keeps relative areas true. ${tag('equidistant')} preserves distances from specified points or along specified lines. ${tag('compromise')} balances distortion without exactly preserving area, local angles, or distance. Both measured modes still rank every eligible projection by shape and area error, not by its class.</p>
+    <p class="small muted">${["conformal","equal-area","equidistant","compromise"].map(property => CATALOG.filter(e => propertyOf(e.name) === property).length + " " + property).join(" · ")}</p>
     <div class="proj-grid">${projectionCards()}</div>
   </section>
 
@@ -213,7 +215,7 @@ export function aboutHtml() {
 
   <section id="about-measured">
     <h2>Choosing by measurement</h2>
-    <p>MEEP scores all ${CATALOG.length} projections on the current
+    <p>MEEP considers all ${CATALOG.length} projections (domain-limited candidates are excluded when the view exceeds their valid range) on the current
     view, then uses the lowest score.</p>
     <ol class="steps">
       <li><strong>Sample the view.</strong> Take a grid of ${SAMPLE_GRID[0]} × ${SAMPLE_GRID[1]} = ${n} points spread over the
