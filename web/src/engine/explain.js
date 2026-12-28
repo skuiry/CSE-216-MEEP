@@ -1,3 +1,4 @@
+import { snyderSpec } from './snyder.js';
 // Plain-language explanations for Learn mode: why this projection, why it just
 // changed, and what would change it next. Pure functions of the families and
 // switch points, so they can be tested without a browser.
@@ -5,6 +6,7 @@
 
 /** Where MEEP would normally choose this family (for locked projections). */
 export function designedFor(family) {
+  if (family.snyder) return snyderSpec(family.snyder).good.replace(/\.$/, "").toLowerCase();
   const { priority, region, level } = family;
   if (level === 'world') return 'whole-world views';
   if (level === 'overview') return 'hemisphere views';
@@ -17,7 +19,7 @@ export function designedFor(family) {
 
 /** Explanation shown while a projection is locked. */
 export function lockedText(family, name) {
-  return `Automatic selection is off. MEEP normally uses ${name} for ${designedFor(family)}. Pan or zoom somewhere else and watch the circles and the numbers below.`;
+  return `Automatic selection is off. Try ${name} for ${designedFor(family)}. Pan or zoom somewhere else and watch the circles and the numbers below.`;
 }
 
 // --- measured selection -----------------------------------------------------
@@ -46,7 +48,7 @@ export function measuredText(entry, count) {
     : entry.name.includes('(equal-area)')
       ? `Areas are true, and angles are off by ${entry.angle.toFixed(1)}° on average across the view.`
       : `Angles are off by ${entry.angle.toFixed(1)}° and sizes by ${pctText(entry.area)} on average across the view.`;
-  return `Measured: of all ${count} projections, ${shortName(entry.name)} (${FORM[entry.key]}) distorts this view least for your priority. ${remaining}`;
+  return `Measured: of all ${count} projections, ${shortName(entry.name)} (${FORM[entry.key] ?? snyderSpec(entry.family?.snyder)?.form ?? "a map projection"}) distorts this view least for your priority. ${remaining}`;
 }
 
 /** One-line reason for a measured switch. */

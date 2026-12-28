@@ -40,10 +40,11 @@ export function createLearnPanel(root, { store }) {
     lockLabel: $('#lp-lock-label'),
     collapse: $('#lp-collapse'),
     scores: $('#lp-scores'),
+    allScores: $('#lp-all-scores'),
   };
 
   // Lock menu, grouped by what each projection preserves.
-  const groups = { conformal: 'Conformal (true shapes)', 'equal-area': 'Equal-area (true sizes)', compromise: 'Compromise' };
+  const groups = { conformal: 'Conformal (true shapes)', 'equal-area': 'Equal-area (true sizes)', equidistant: 'Equidistant (true distances from reference points or lines)', compromise: 'Compromise' };
   for (const [property, label] of Object.entries(groups)) {
     const group = document.createElement('optgroup');
     group.label = label;
@@ -77,6 +78,10 @@ export function createLearnPanel(root, { store }) {
   });
 
   let toastTimer = 0;
+  let latestScores = null, latestKey = null;
+  el.allScores?.addEventListener('change', () => {
+    if (latestScores) renderScores(el.scores, latestScores, latestKey, el.allScores.checked);
+  });
 
   return {
     show(visible) {
@@ -98,7 +103,7 @@ export function createLearnPanel(root, { store }) {
         locked: () => [li('Automatic switching is off while a projection is locked.', 'muted')],
         measured: () => [
           li(
-            `Choosing by measured distortion: MEEP re-scores all ${scores.length} projections as you move and switches when another is at least ${Math.round(mode.scoreMargin * 100)}% better and the difference is big enough to see.`,
+            `Choosing by measured distortion: MEEP re-scores all ${scores.length} projections as you move and switches when another is at least ${Number((mode.scoreMargin * 100).toFixed(1))}% better and the difference is big enough to see.`,
             'muted',
           ),
         ],
@@ -107,7 +112,8 @@ export function createLearnPanel(root, { store }) {
 
       // Leaderboard: how every projection scores in this view.
       if (scores) {
-        renderScores(el.scores, scores, currentKey);
+        latestScores = scores; latestKey = currentKey;
+        renderScores(el.scores, scores, currentKey, el.allScores?.checked);
       }
       el.last.textContent = lastSwitch ? `Last switch: ${lastSwitch.reason} → ${lastSwitch.to}` : '';
 
@@ -139,7 +145,7 @@ export function createLearnPanel(root, { store }) {
         el.splitScores.replaceChildren(...[view, rightView].map((v, i) => {
           const score = v.scores?.find(s => s.key === familyKey(v.family));
           const row = document.createElement('tr');
-          for (const [j, value] of [i ? 'Right' : 'Left', score ? `${score.angle.toFixed(1)}°` : '—', score && Number.isFinite(score.area) ? `${(score.area * 100).toFixed(1)}%` : '—'].entries()) {
+          for (const [j, value] of [i ? 'Right' : 'Left', score && Number.isFinite(score.angle) && !score.unavailable ? `${score.angle.toFixed(1)}°` : '—', score && Number.isFinite(score.area) ? `${(score.area * 100).toFixed(1)}%` : '—'].entries()) {
             const cell = document.createElement(j ? 'td' : 'th'); cell.textContent = value; row.append(cell);
           }
           return row;
@@ -165,8 +171,8 @@ export function createLearnPanel(root, { store }) {
 
 const SHOWN = 6; // leaderboard rows (the current pick always included)
 
-function renderScores(tbody, scores, currentKey) {
-  const shown = scores.filter((s, i) => i < SHOWN || s.key === currentKey);
+function renderScores(tbody, scores, currentKey, showAll = false) {
+  const shown = showAll ? scores : scores.filter((s, i) => i < SHOWN || s.key === currentKey);
   const finite = shown.filter((s) => Number.isFinite(s.score)).map((s) => s.score);
   const max = Math.max(...finite, 1e-9);
   tbody.replaceChildren(
@@ -178,18 +184,18 @@ function renderScores(tbody, scores, currentKey) {
       name.scope = 'row';
       name.textContent = `${rank}. ${s.name.replace(/\s*\(.*\)/, '')}`;
       const angle = document.createElement('td');
-      angle.textContent = `${s.angle.toFixed(1)}°`;
+      angle.textContent = Number.isFinite(s.angle) && !s.unavailable ? `${s.angle.toFixed(1)}°` : "—";
       const area = document.createElement('td');
       area.textContent = Number.isFinite(s.area) ? `${(s.area * 100).toFixed(s.area < 0.1 ? 1 : 0)}%` : '—';
       const bar = document.createElement('td');
       bar.className = 'score';
       const fill = document.createElement('span');
-      fill.style.width = `${Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
+      fill.style.width = `${s.unavailable ? 0 : Number.isFinite(s.score) ? Math.max(2, (s.score / max) * 100) : 100}%`;
       bar.append(fill);
       // bar.title = `score ${scoreText(s.score)} (lower is better)`;
       const value = document.createElement('td');
       value.className = 'value';
-      value.textContent = scoreText(s.score);
+      value.textContent = s.unavailable ? "N/A" : scoreText(s.score);
       row.append(name, angle, area, value, bar);
       return row;
     }),
