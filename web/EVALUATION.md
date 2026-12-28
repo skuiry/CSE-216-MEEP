@@ -1,6 +1,6 @@
 # MEEP distortion evaluation
 
-3600 random views (200 per band × zoom level × 2 priorities, seed 1), 1280×760 viewport, 10 candidate projections. Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a 8×5 grid of points in view (lower is better; see src/engine/scoring.js). Scored in 1.4 s, plus 3.2 s for 12000 simulated frames.
+3600 random views (200 per band × zoom level × 2 priorities, seed 1), 1280×760 viewport, 10 candidate projections. Score = weighted mean of shape error ln(a/b) and size error |ln(ab/G²)| over a 8×5 grid of points in view (lower is better; see src/engine/scoring.js). Scored in 1.4 s, plus 3.4 s for 12000 simulated frames.
 
 Bands by |latitude| of the view centre: tropic 0–15°, mid 15–70°, polar 70–89°. Zoom levels: world 0.15–0.26×, hemisphere 0.26–1.05×, continent 1.05–12×.
 
@@ -119,4 +119,58 @@ Catalog projections are re-centred on each view; _italic_ rows are fixed at 0°.
 - 40 simulated sessions × 150 frames: each frame pans up to 5% of the view and zooms up to ±5%; about 1 frame in 100 jumps to a random view, like a search or a link.
 - **Shows the lowest:** frames where the projection on screen has the lowest score for that view. It can differ because MEEP keeps the current projection until another one beats it by the switch margin.
 - **Extra distortion:** how much higher the shown projection scores than the lowest, in the frames where it is not the lowest.
+
+## Score weights
+
+score = w_shape · shape error + w_area · area error. The preserved property keeps weight 1 and the other one gets the off weight w (currently 0.35 for Shape and 0.35 for Area; WEIGHTS in src/engine/scoring.js). Each row re-ranks the same 3600 views (all of them for both priorities, since the errors do not depend on the priority) and replays the same 40 sessions × 150 frames per priority. Swept in 0.2 s.
+
+### Preserve shape (w = the area weight)
+
+| Off weight w | Mean angle error | Mean area error | Same pick as current w | Most often best | Use: shows the lowest / switches per 100 frames | Learn: shows the lowest / switches per 100 frames |
+|---:|---:|---:|---:|---|---:|---:|
+| 0 | 0.00° | 169.8% | 31.9% | Mercator (43%), Lambert conformal conic (21%) | 99.9% / 68.1 | 100.0% / 68.2 |
+| 0.05 | 0.00° | 32.0% | 100.0% | Lambert conformal conic (43%), Mercator (42%) | 99.9% / 6.0 | 99.9% / 6.1 |
+| 0.1 | 0.00° | 32.0% | 100.0% | Lambert conformal conic (43%), Mercator (42%) | 99.9% / 6.0 | 99.9% / 6.1 |
+| 0.2 | 0.00° | 32.0% | 100.0% | Lambert conformal conic (43%), Mercator (42%) | 99.9% / 6.0 | 99.9% / 6.1 |
+| **0.35 (current)** | 0.00° | 32.0% | 100.0% | Lambert conformal conic (43%), Mercator (42%) | 99.9% / 6.0 | 99.9% / 6.1 |
+| 0.5 | 0.00° | 32.0% | 100.0% | Lambert conformal conic (43%), Mercator (42%) | 99.9% / 6.0 | 99.9% / 6.1 |
+| 0.75 | 0.25° | 30.0% | 98.3% | Lambert conformal conic (41%), Mercator (41%) | 99.7% / 6.8 | 99.9% / 7.0 |
+| 1 | 6.15° | 10.4% | 42.2% | Lambert conformal conic (21%), Mercator (21%) | 99.2% / 8.8 | 99.8% / 9.5 |
+
+- **Mean angle / area error:** of the projection with the lowest score in each view, averaged over all views.
+- **Same pick as current w:** share of views where this w picks the same projection as the current weight. If it stays high over a wide range of w, the choice of w matters little.
+
+### Preserve area (w = the shape weight)
+
+| Off weight w | Mean angle error | Mean area error | Same pick as current w | Most often best | Use: shows the lowest / switches per 100 frames | Learn: shows the lowest / switches per 100 frames |
+|---:|---:|---:|---:|---|---:|---:|
+| 0 | 17.79° | 0.0% | 28.8% | Lambert cylindrical (68%), Lambert azimuthal (14%) | 99.1% / 35.8 | 99.7% / 36.5 |
+| 0.05 | 11.36° | 0.0% | 100.0% | Lambert azimuthal (32%), Albers conic (31%) | 99.8% / 3.6 | 99.9% / 3.7 |
+| 0.1 | 11.36° | 0.0% | 100.0% | Lambert azimuthal (32%), Albers conic (31%) | 99.8% / 3.6 | 99.9% / 3.7 |
+| 0.2 | 11.36° | 0.0% | 100.0% | Lambert azimuthal (32%), Albers conic (31%) | 99.8% / 3.6 | 99.9% / 3.7 |
+| **0.35 (current)** | 11.36° | 0.0% | 100.0% | Lambert azimuthal (32%), Albers conic (31%) | 99.8% / 3.6 | 99.9% / 3.7 |
+| 0.5 | 11.36° | 0.0% | 100.0% | Lambert azimuthal (32%), Albers conic (31%) | 99.8% / 3.6 | 99.9% / 3.7 |
+| 0.75 | 10.84° | 0.8% | 95.9% | Lambert azimuthal (32%), Albers conic (30%) | 99.7% / 4.3 | 99.9% / 4.5 |
+| 1 | 6.15° | 10.4% | 45.0% | Lambert conformal conic (21%), Mercator (21%) | 99.3% / 7.2 | 99.8% / 7.7 |
+
+- **Mean angle / area error:** of the projection with the lowest score in each view, averaged over all views.
+- **Same pick as current w:** share of views where this w picks the same projection as the current weight. If it stays high over a wide range of w, the choice of w matters little.
+
+### Does the priority change the pick?
+
+| Off weight w | Shape and Area pick differently | Mean angle error: Shape pick vs Area pick | Mean area error: Area pick vs Shape pick |
+|---:|---:|---:|---:|
+| 0 | 100.0% | 0.00° vs 17.79° | 0.0% vs 169.8% |
+| 0.05 | 100.0% | 0.00° vs 11.36° | 0.0% vs 32.0% |
+| 0.1 | 100.0% | 0.00° vs 11.36° | 0.0% vs 32.0% |
+| 0.2 | 100.0% | 0.00° vs 11.36° | 0.0% vs 32.0% |
+| **0.35 (current)** | 100.0% | 0.00° vs 11.36° | 0.0% vs 32.0% |
+| 0.5 | 100.0% | 0.00° vs 11.36° | 0.0% vs 32.0% |
+| 0.75 | 97.0% | 0.25° vs 10.84° | 0.8% vs 30.0% |
+| 1 | 0.0% | 6.15° vs 6.15° | 10.4% vs 10.4% |
+
+- Both priorities use the same off weight in each row. At w = 1 they are identical.
+- If they rarely pick differently, the priority toggle has little effect: lower w to make it matter more.
+
+Figures: chosen.png, tradeoff.png, agreement.png, switching.png, wins-shape.png, wins-area.png, explained in explanations.txt (in /Users/vedachari/UCSD/Fall2026/CSE216/CSE-216-MEEP/web/eval-plots/).
 
